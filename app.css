@@ -1,5 +1,4 @@
-/* C++ Quest: Neon Night, Soft Sunset finish (docs/DESIGN.md; reference mockups/neon.html#r=3).
-   Rules: one glow per screen (the primary button), text at 4.5:1 or better, taps 44px or more, no ligatures. */
+/* C++ Quest. One glowing button per screen, text at 4.5:1 or better, tap targets 44px or more. */
 :root{
   --bg:#120B1F;--amb1:rgba(255,111,174,.18);--amb2:rgba(255,179,138,.10);--halo:rgba(255,111,174,.28);
   --surface:rgba(42,25,60,.58);--surface-solid:#22152F;--raise:rgba(255,255,255,.05);

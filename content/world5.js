@@ -1,4 +1,4 @@
-/* C++ Quest, World 5 "Toolbox": map, set and sort (plan: docs/WORLD5.md).
+/* C++ Quest, World 5 "Toolbox": map, set and sort.
  *
  * Every level has a hidden main() (the level's `harness`, added under the learner's code) that reads "how many,
  * then the items" and calls the learner's function. Every harness starts with a new line, so it never joins the

@@ -1,4 +1,4 @@
-/* C++ Quest, World 2 "Power Moves": functions and text (plan: docs/WORLD2.md).
+/* C++ Quest, World 2 "Power Moves": functions and text.
  *
  * From here on, most missions work like LeetCode: the learner writes only a function, and a hidden main() (the
  * level's `harness`, added under the learner's code) reads each test's input, calls the function and prints what

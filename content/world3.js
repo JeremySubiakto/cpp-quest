@@ -1,4 +1,4 @@
-/* C++ Quest, World 3 "Inventory": arrays and vectors (plan: docs/WORLD3.md).
+/* C++ Quest, World 3 "Inventory": arrays and vectors.
  *
  * Every level is a function mission: a hidden main() (the level's `harness`, added under the learner's code) reads
  * how many items there are, then the items (and sometimes one more number), calls the function and prints what it

@@ -5,7 +5,7 @@
   'use strict';
 
   const WORLDS = ((window.CQ && window.CQ.worlds) || []).slice().sort((a, b) => a.n - b.n);
-  // The whole map (docs/DESIGN.md). A world with a content file is playable; the rest show as coming next.
+  // The whole map. A world with a content file is playable; the rest show as coming next.
   const MAP = [
     [2, 'Power Moves', 'Functions and text'], [3, 'Inventory', 'Arrays and vectors'], [4, 'Characters', 'Structs and classes'],
     [5, 'Toolbox', 'map, set and sort'], [6, 'Boss Rush', 'Interview problems'], [7, 'Time Trial', 'Contest speed'],
@@ -897,7 +897,7 @@
   //   att.hearts  hearts left: 3 minus the hints, never below 0
   //   att.fails   Runs that did not pass: didn't build, wrong output, crashed or ran too long
   function starsFor(att) {
-    // TODO(human): the star rule. Today only hints count, and a Run that fails costs nothing.
+    // TODO: stars only count hints for now, failed runs are free
     return Math.max(1, att.hearts);
   }
 

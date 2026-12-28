@@ -1,4 +1,4 @@
-/* C++ Quest, World 4 "Characters": structs and classes (plan: docs/WORLD4.md).
+/* C++ Quest, World 4 "Characters": structs and classes.
  *
  * Every level has a hidden main() (the level's `harness`, added under the learner's code). Levels 4-1 to 4-6 share
  * one Hero struct; 4-6 to 4-8 have the learner fill in functions inside a struct or class. Every harness starts

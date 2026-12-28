@@ -1,7 +1,7 @@
 // Checks every level in content/ with a real compiler (the Mac's clang++), using the game's compile flags and output rule.
 // For each level: the reference solution must build and pass every test; the starter must build and must NOT pass
 // every test (so nobody clears a level with the untouched starter).
-// Usage: node tools/verify-content.mjs   (from cpp-lab/site)
+// Usage: node tools/verify-content.mjs
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';

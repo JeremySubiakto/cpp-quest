@@ -84,8 +84,7 @@ async function fetchStreamed(name) {
   const rearm = () => { clearTimeout(watchdog); watchdog = setTimeout(() => controller.abort(), STALL_MS); };
   let counted = 0;
   try {
-    // 'same-origin', not 'omit': a private host (like a signed-in artifact link) only serves its files with
-    // the viewer's own cookie, and these files are on the page's own origin anyway. 'omit' got HTTP 403 there.
+    // 'same-origin' so this also works on a host that needs a login cookie
     const res = await realFetch(BASE + name, { credentials: 'same-origin', signal: controller.signal });
     if (!res.ok) return { status: res.status, bytes: null };
     if (!res.body || typeof res.body.getReader !== 'function') {
