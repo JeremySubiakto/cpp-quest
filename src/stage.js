@@ -113,8 +113,8 @@ function paintRoad(g, W, H, now, before, p, clock) {
   }
 }
 
-// Any other picture: one tile per letter.
-function paintFlat(g, W, H, now, before, p, clock) {
+// Any other picture: one tile per letter. `falls` is for the road game, where everything comes down one row at a time.
+function paintFlat(g, W, H, now, before, p, clock, falls) {
   const rows = now.rows, n = rows.length, m = Math.max(...rows.map((r) => r.length));
   const size = Math.min(W / m, H / n), ox = (W - size * m) / 2, oy = (H - size * n) / 2;
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
@@ -128,7 +128,7 @@ function paintFlat(g, W, H, now, before, p, clock) {
     if (ch === '.' || ch === ' ') continue;
     let px = x, py = y;
     if (before && /[A-Z@]/.test(ch)) { const a = find(before, ch), b = find(now, ch); if (a && b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 2) { const t = ease(clamp(p * 2.2, 0, 1)); px = a.x + (b.x - a.x) * t; py = a.y + (b.y - a.y) * t; } }
-    else if (before && y > 0 && before.rows[y - 1] && before.rows[y - 1][x] === ch && (before.rows[y] || '')[x] !== ch) py = y - 1 + ease(clamp(p * 1.6, 0, 1));
+    else if (before && (y > 0 ? before.rows[y - 1] && before.rows[y - 1][x] === ch && (falls || (before.rows[y] || '')[x] !== ch) : falls && ((before.rows[0] || '')[x] !== ch || (rows[1] || '')[x] === ch))) py = y - 1 + ease(clamp(p * 1.6, 0, 1));
     const cx = ox + (px + 0.5) * size, cy = oy + (py + 0.5) * size, s = size;
     if (ch === '#') { g.fillStyle = '#3B2C66'; rounded(g, cx - s / 2 + 1, cy - s / 2 + 1, s - 2, s - 2, s * 0.16); g.fill(); g.strokeStyle = 'rgba(178,165,255,.55)'; g.lineWidth = Math.max(1, s * 0.05); g.stroke(); }
     else if (ch === 'o') drawCoin(g, cx, cy + s * 0.37, s, clock / 260 + x + y);
@@ -154,7 +154,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
   const $ = (x) => el.querySelector('#' + x);
   const canvas = $('s-canvas'), g = canvas.getContext('2d');
   let keys = '', queue = [], state = 'ready', wait = 320, now = null, before = null, tickAt = 0, W = 340, H = 420, float = null;
-  let road = canRoad && prefs.view !== 'flat';
+  let road = canRoad && prefs.view === 'road'; // the flat map comes first, one square for every letter
 
   function fit() {
     const box = canvas.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -177,7 +177,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
     if (!alive) return;
     if (now && now.rows.length) {
       const p = state === 'playing' ? clamp((t - tickAt) / wait, 0, 1) : 1;
-      if (road && now.rows.every((r) => r.length === now.rows[0].length)) paintRoad(g, W, H, now, before, reducedMotion() ? 1 : p, t); else paintFlat(g, W, H, now, before, reducedMotion() ? 1 : p, t);
+      if (road && now.rows.every((r) => r.length === now.rows[0].length)) paintRoad(g, W, H, now, before, reducedMotion() ? 1 : p, t); else paintFlat(g, W, H, now, before, reducedMotion() ? 1 : p, t, canRoad);
       if (float && state === 'playing' && t >= float.at && t - float.at < 700) { const k = (t - float.at) / 700; g.globalAlpha = 1 - k; g.fillStyle = float.good ? C.gold : C.bad; g.font = '600 22px "Chakra Petch", sans-serif'; g.textAlign = 'center'; g.fillText(float.text, W / 2, H * 0.62 - k * 40); g.globalAlpha = 1; }
     }
     raf = requestAnimationFrame(frame);

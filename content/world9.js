@@ -236,7 +236,7 @@ void tick(Game& g, char key) {
       learn: [
         'In this world you build an arcade game, Sunset Lanes: a car drives on a road with five lanes, takes coins and keeps away from blocks. Each mission adds one rule, and each rule is one function. The last mission puts the whole game together.',
         'A game runs in small steps, called ticks. On each tick the program gets one key: `L` for left, `R` for right, or `.` for no key. A key is a `char`, one letter in single quotes: `key == \'L\'`. The input holds all the keys so far in one word, like `LL.R`. Before the first tick it is `-`.',
-        'The Play button above your code opens the live stage, where you can drive. On every tick it runs your program again with one more key, and draws the letters it prints: `.` is road and `A` is your car. Try it now: the car does not steer yet.',
+        'The Play button above your code opens the live stage, where you can drive. On every tick it runs your program again with one more key, and draws the letters it prints as a map: `.` is road, and `A` is your car, a round face here. The link under the map shows the same letters as a road into the sunset. Try it now: the car does not steer yet.',
         '`max(0, x)` gives back the bigger of 0 and `x`, so the answer is never below 0. `min(4, x)` gives back the smaller of 4 and `x`, so the answer is never above 4. This keeps a value between two ends without an `if`. In Excel you would write `=MAX(0, MIN(4, A1))`.',
       ],
       example: String.raw`int volume = 9;
@@ -255,7 +255,7 @@ int steer(int lane, char key) {
 `,
       harness: String.raw`
 int main() {
-  const int LANES = 5;   // the stage draws a road for a program that has LANES
+  const int LANES = 5;   // the stage can also draw a road for a program that has LANES
   const int ROWS = 8;
   string keys;
   cin >> keys;

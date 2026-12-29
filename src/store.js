@@ -151,10 +151,11 @@ export function nextLevel() {
 // once its boss is beaten.
 export const learned = (id) => { if (!id) return true; const lv = byId.get(id); return !!lv && (isCleared(id) || isCleared(bossOf(lv.world).id)); };
 
+// misses: failed runs since the last heart went, 0 to 2. lost: hearts gone that way.
 function attemptIn(box, id) {
   const a = box[id];
-  if (isObj(a) && Number.isFinite(a.hearts) && Number.isFinite(a.hints)) { if (!Number.isFinite(a.fails)) a.fails = 0; return a; }
-  return (box[id] = { hearts: 3, hints: 0, fails: 0 });
+  if (isObj(a) && Number.isFinite(a.hearts) && Number.isFinite(a.hints)) { for (const k of ['misses', 'lost']) if (!Number.isFinite(a[k])) a[k] = 0; return a; }
+  return (box[id] = { hearts: 3, hints: 0, misses: 0, lost: 0 });
 }
 // Ask for it again each time it is needed: a save can swap the object for the one another tab stored.
 export const attempt = (item) => attemptIn(item.kind === 'problem' ? practice.attempts : store.attempts, item.id);

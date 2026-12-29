@@ -145,8 +145,8 @@ export function renderPlay(item) {
     if (att.shown) $('use-answer').addEventListener('click', () => { ed.set(item.solution); keepCode(item, item.solution); toast('The answer is in your editor. Tap Run to clear the level.'); });
     const btn = $('hint'), left = item.hints.length - att.hints;
     btn.disabled = left <= 0 && !!att.shown;
-    btn.innerHTML = left > 0 ? `${ic('bulb')}Hint <span class="cost">−1 ${ic('heart')}</span>` : att.shown ? `${ic('bulb')}Answer shown` : `${ic('bulb')}Show the answer`;
-    btn.setAttribute('aria-label', left > 0 ? `Show a hint. It costs 1 heart. ${left} left.` : att.shown ? 'The answer is shown above' : `Show the answer. The ${isLevel ? 'level' : 'problem'} is then worth 1 star.`);
+    btn.innerHTML = left > 0 ? `${ic('bulb')}Hint${att.hearts ? ` <span class="cost">−1 ${ic('heart')}</span>` : ''}` : att.shown ? `${ic('bulb')}Answer shown` : `${ic('bulb')}Show the answer`;
+    btn.setAttribute('aria-label', left > 0 ? `Show a hint. ${att.hearts ? 'It costs 1 heart. ' : ''}${left} left.` : att.shown ? 'The answer is shown above' : `Show the answer. The ${isLevel ? 'level' : 'problem'} is then worth 1 star.`);
   }
   paintLives();
   let answerArmed = 0;
@@ -158,6 +158,7 @@ export function renderPlay(item) {
       att.hearts = Math.max(0, att.hearts - 1);
       saveItem(item);
       paintLives();
+      if (!att.hearts && outputState.price) { outputState.price = ''; const line = $out.querySelector('.price'); if (line) line.remove(); }
       say(`Hint ${att.hints}: ${plainText(item.hints[att.hints - 1])} ${att.hearts} of 3 hearts left.`);
       // On a wide screen the hints open far from the button, so say where. The card scrolls by itself: show the new one.
       if (!narrow()) toast(`Hint ${att.hints} is on the left, under ${isLevel ? 'How it works' : 'How to think about it'}.`, true);
@@ -218,13 +219,15 @@ export function renderPlay(item) {
     running = false;
     if (verdict.kind === 'gone' || !alive()) return;
     runBtn.removeAttribute('aria-disabled');
-    // A Run that did not pass counts as a fail (not a compiler problem, and not a build that was slow).
-    if (['compile', 'wrong', 'crash'].includes(verdict.kind) || (verdict.kind === 'timeout' && verdict.phase === 'run')) { attempt(item).fails += 1; saveItem(item); }
+    // A Run that did not pass counts as a failed one (not a compiler problem, and not a build that was slow). A timed
+    // round shows no hearts, so there it costs nothing.
+    if (!round && (['compile', 'wrong', 'crash'].includes(verdict.kind) || (verdict.kind === 'timeout' && verdict.phase === 'run'))) { verdict.price = failedRun(attempt(item)); saveItem(item); paintLives(); }
     if (verdict.kind === 'pass') {
-      award(item);
+      award(item, verdict.printed);
       if (round) { solvedInRound(item.id); location.hash = '#round'; } else location.hash = isLevel ? `#clear-${item.id}` : `#solved-${item.id}`;
       return;
     }
+    appeared(); // a double click or a held key is one failed run, not several
     play('wrong');
     let line = 0;
     if (verdict.kind === 'crash') verdict.code = code;
@@ -239,7 +242,7 @@ export function renderPlay(item) {
     if (line && ed.value === code) ed.error(line);
     setOutput(verdict);
     const state = $out.querySelector('.state'), msg = $out.querySelector('.msg');
-    say(`${state ? state.textContent : ''}. ${msg ? msg.textContent : ''}`);
+    say(`${state ? state.textContent : ''}. ${verdict.price ? verdict.price + ' ' : ''}${msg ? msg.textContent : ''}`);
     if (narrow()) $out.scrollIntoView({ behavior: scrollMotion(), block: 'nearest' });
   }
   $('run').addEventListener('click', onRun);
@@ -356,7 +359,7 @@ function compareHTML(got, want) {
 }
 
 export function outputHTML(o, item) {
-  const head = (state, cls, icon) => `<div class="ohead"><h2 class="eyebrow" id="h-out">Output</h2><span class="state ${cls || ''}">${icon ? ic(icon) : ''}${state}</span></div>`;
+  const head = (state, cls, icon) => `<div class="ohead"><h2 class="eyebrow" id="h-out">Output</h2><span class="state ${cls || ''}">${icon ? ic(icon) : ''}${state}</span></div>${o.price ? `<p class="sub price">${ic('heart')}${o.price}</p>` : ''}`;
   const n = item.tests.length;
   const watch = (test, label) => `<button class="btn small ghost" type="button" data-watch="${test}">${ic('steps')}${label}</button>`;
   switch (o.kind) {
@@ -400,21 +403,25 @@ export function outputHTML(o, item) {
 }
 
 /* ---------- stars and rewards ---------- */
-// How many stars a clear is worth, from 1 to 3. The attempt holds what happened on this level since its last clear:
-//   att.hints   hints opened (each one cost a heart)
-//   att.hearts  hearts left: 3 minus the hints, never below 0
-//   att.fails   Runs that did not pass: didn't build, wrong output, crashed or ran too long
-function starsFor(att) {
-  // TODO: stars only count hints for now, failed runs are free
-  return Math.max(1, att.hearts);
+// An attempt starts with 3 hearts. Every hint costs one, and so do three runs that did not pass: didn't build, wrong
+// output, crashed or ran too long. The hearts left are the stars, at least 1.
+const HEART_RULE = 'Each hint costs 1 heart, and so do 3 failed runs. The hearts left are your stars, at least 1, and you can go on with none.';
+// Counts one failed run and returns what to say about it, before it costs something and when it does. Nothing is left
+// to lose without hearts, or with the answer on the page.
+function failedRun(att) {
+  if (!att.hearts || att.shown) return '';
+  att.misses += 1;
+  if (att.misses < 3) return att.misses === 2 ? 'One more failed run costs 1 heart.' : '';
+  att.misses = 0;
+  att.hearts -= 1;
+  att.lost += 1;
+  return '3 failed runs: 1 heart is gone.';
 }
-const HEART_RULE = 'Each hint costs 1 heart. The hearts left are your stars, at least 1, and you can go on with none.';
 
-export function award(item) {
+export function award(item, printed = '') {
   const isLevel = item.kind === 'level';
   const att = attempt(item);
-  // Whatever the rule returns, a clear is worth a whole number of stars from 1 to 3. With the answer shown it is 1.
-  const stars = att.shown ? 1 : Math.min(3, Math.max(1, Math.round(Number(starsFor(att))) || 1));
+  const stars = att.shown ? 1 : Math.min(3, Math.max(1, Math.round(att.hearts) || 1));
   const box = isLevel ? store.levels : practice.probs;
   const prev = box[item.id];
   const first = !(prev && (prev.cleared || prev.done));
@@ -422,7 +429,7 @@ export function award(item) {
   const best = Math.max(stars, prev ? prev.stars || 0 : 0);
   if (isLevel) store.levels[item.id] = { cleared: true, stars: best, at: Date.now() };
   else practice.probs[item.id] = { done: true, hard: item.hard, stars: best, at: Date.now() };
-  store.lastClear = { id: item.id, stars, hints: att.hints, shown: !!att.shown, coins: first ? reward.coins : 0, xp: first ? reward.xp : 0, first };
+  store.lastClear = { id: item.id, stars, hints: att.hints, shown: !!att.shown, lost: att.lost, printed: printed.trimEnd().slice(0, 2000), coins: first ? reward.coins : 0, xp: first ? reward.xp : 0, first };
   delete (isLevel ? store.attempts : practice.attempts)[item.id];
   // Saving adds up coins and XP again from every clear, so a first clear adds its reward exactly once.
   savePractice(item.id);
@@ -450,7 +457,7 @@ export function renderClear(item, next) {
   const up = isLevel ? (nextWorld ? ` Next up: World ${nextWorld.n}, ${esc(nextWorld.name)}.` : next ? ` Next up: ${esc(next.title)}.` : '') : next ? ` Next up: ${esc(next.title)}.` : '';
   // On a new device the levels can be there without the code (the short text code leaves it out). Then the model answer plays.
   const mine = codeOf(item), own = mine.trim() !== item.starter.trim(), game = own ? mine : item.solution;
-  const extra = missingIncludes(bareCode(mine), mine);
+  const extra = missingIncludes(bareCode(mine), mine), given = testInput(item.tests[0]).trimEnd();
   const star = (n, cls) => ic('star', `${cls}${last.stars >= n ? '' : ' off'}`);
   const main = isLevel
     ? next && !nextWorld ? `<a class="btn primary" href="#play-${next.id}">${next.boss ? `Next: World ${w.n} boss` : 'Next level'} ${ic('chev')}</a>`
@@ -462,10 +469,12 @@ export function renderClear(item, next) {
       <p class="eyebrow">${isLevel ? `World ${w.n} · Level ${item.index + 1} complete` : `${esc(item.topicName)} · ${hardName(item.hard)}`}</p>
       <h1 class="title big">${sceneDone ? 'Quest complete' : worldDone ? `World ${w.n} complete` : isLevel ? 'Level clear' : 'Solved'}</h1>
       <div class="stars${last.first ? ' pop' : ''}" role="img" aria-label="${last.stars} of 3 stars">${star(1, '')}${star(2, 'mid')}${star(3, '')}</div>
+      ${last.lost && !last.shown ? `<p class="sub center">${last.lost * 3} failed runs cost ${plural(last.lost, 'heart')}.</p>` : ''}
       <div class="card stats"><div><b class="xpv">+${last.xp}</b><span>XP</span></div><div><b>${last.hints}</b><span>Hints</span></div><div><b class="coin">${ic('coin')}+${last.coins}</b><span>Coins</span></div></div>
       ${isLevel ? `<div class="card skill"><span class="tile">${esc(item.tile || item.skill)}</span><div><span class="eyebrow">${last.first ? 'New skill unlocked' : 'Skill practiced'}</span>${item.boss ? '' : `<code>${esc(skillLine(item))}</code>`}<p>${esc(item.title)}: ${esc(item.skill)}.${last.first ? '' : ' Replays keep your best stars but give no new coins.'}${up}</p></div></div>` : `<div class="card skill"><span class="tile">${ic('check')}</span><div><span class="eyebrow">${last.first ? 'New problem solved' : 'Solved again'}</span><p>${esc(item.title)}.${last.first ? '' : ' Your best stars stay.'}${up}</p></div></div>`}
       ${item.cost && item.cost.say ? `<div class="card say-it"><span class="eyebrow">Say it out loud</span><p>${md(item.cost.say)}</p>${item.cost.time ? `<p class="costs"><span>Time ${esc(item.cost.time)}</span>${item.cost.space ? `<span>Memory ${esc(item.cost.space)}</span>` : ''}</p>` : ''}</div>` : ''}
-      <details class="card model"><summary>Compare with a model answer</summary><pre class="snippet">${highlightBlock(item.solution.trim())}</pre><div class="btns"><button class="btn small ghost" id="watch-model" type="button">${ic('steps')}Watch it run</button><button class="btn small ghost" id="copy-model" type="button">${ic('copy')}Copy</button></div></details>
+      ${last.printed ? `<details class="card model"><summary>See what your program printed</summary>${given ? `<span class="label">Input</span><pre class="snippet">${esc(given)}</pre><span class="label">Output</span>` : ''}<pre class="snippet">${esc(last.printed)}</pre></details>` : ''}
+      <details class="card model" id="model"><summary>Compare with a model answer</summary><pre class="snippet">${highlightBlock(item.solution.trim())}</pre><div class="btns"><button class="btn small ghost" id="watch-model" type="button">${ic('steps')}Watch it run</button><button class="btn small ghost" id="copy-model" type="button">${ic('copy')}Copy</button></div></details>
       ${extra.length ? `<p class="sub center tip">Your code works here. Other compilers also need ${extra.map((h) => `<code class="cc">#include &lt;${h}&gt;</code>`).join(' and ')} at the top.</p>` : ''}
       ${item.play ? `<button class="btn ghost" id="play-game" type="button">${ic('pad')}${own ? 'Play your game' : 'Play the game'}</button>` : ''}
       ${item.play && !item.harness ? `<button class="btn ghost" id="lab-game" type="button">${ic('flask')}Change it in the code lab</button>` : ''}

@@ -29,6 +29,10 @@ node tools/play-e2e.mjs levels-1-3  # plays the levels in headless Chrome
 
 Before a release, run `node tools/check-files.mjs --write`. It updates the list of files for offline play.
 
-The compiler is [clang-wasm](https://www.npmjs.com/package/@live-codes/clang-wasm) 0.3.0. Its license and notices are in `engine/vendor/`.
+## License
+
+The code is MIT. The lessons are CC BY-NC 4.0, see `LICENSE-LESSONS.md`.
+
+The compiler is [clang-wasm](https://www.npmjs.com/package/@live-codes/clang-wasm) 0.3.0. It has its own licenses, in `engine/vendor/`.
 
 Made by [Jeremy Subiakto](https://jeremysubiakto.github.io/links/)

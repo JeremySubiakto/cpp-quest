@@ -7,6 +7,7 @@
 //   practice     topics, problems, all four kinds of drill, today's set, timed round, phrasebook, code lab
 //   screens      every screen at five widths, keyboard and screen reader basics, profile, backup
 //   again        what went wrong once: full storage, old tabs, phone keyboards, lines out of view
+//   rules        hearts and stars, what the program printed, today's drills, the first view of the game
 // The parts do not depend on each other. Two at a time is a good number for a laptop.
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -24,6 +25,8 @@ const setCode = (code) => js(`(() => { const ta = document.querySelector('#ed te
 const run = () => click('#run');
 const verdict = async (ms = 60000) => { await until(`location.hash.startsWith('#clear-') || location.hash.startsWith('#solved-') || (document.getElementById('run') && document.getElementById('run').getAttribute('aria-disabled') !== 'true' && !/Running|Getting the compiler/.test(document.querySelector('#output .state')?.textContent || ''))`, ms, 'a verdict'); return js(`document.getElementById('output') ? document.getElementById('output').innerText : 'CLEAR ' + location.hash`); };
 const levelById = (id) => LEVELS.find((l) => l.id === id);
+// Two presses on the same spot, the pause between them in ms.
+const twice = async (sel, pause = 0) => { const [x, y] = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); for (const n of [1, 2]) { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: n }); await sleep(n === 1 ? pause : 150); } };
 const text = (sel) => js(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`);
 
 const PARTS = {
@@ -74,7 +77,7 @@ const PARTS = {
     await setCode(levelById('1-7').solution.replace('"Level "', '"level "'));
     await run(); t = await verdict();
     ok('wrong output shows both sides', /didn.t match/.test(t) && /Expected/i.test(t) && await js(`document.querySelectorAll('#output mark').length === 2`), t);
-    ok('a wrong run counts as a fail', await js(`window.__cq.store.attempts['1-7'].fails === 1`));
+    ok('a wrong run counts as a fail', await js(`window.__cq.store.attempts['1-7'].misses === 1`));
     // An endless loop stops after 5 seconds, says why, and can be watched.
     await setCode('#include <iostream>\nusing namespace std;\n\nint main() {\n  int n;\n  cin >> n;\n  volatile int i = 1;\n  while (i <= n) {\n    i = i + 0;\n  }\n  return 0;\n}\n');
     const t0 = Date.now();
@@ -147,7 +150,7 @@ const PARTS = {
     await click('#use-answer'); await run(); t = await verdict();
     ok('a level cleared with the answer gives 1 star', t.startsWith('CLEAR') && await js(`window.__cq.store.levels['1-2'].stars === 1`), t);
     await click('#copy-model');
-    ok('the model answer is there after a clear', await js(`document.querySelector('.model pre').textContent.includes('Options')`));
+    ok('the model answer is there after a clear', await js(`document.querySelector('#model pre').textContent.includes('Options')`));
     // Skipping ahead with a boss.
     await go('#world-1');
     ok('the boss can be played early', await js(`!!document.querySelector('a.row[href="#play-1-8"]') && !document.querySelector('a.row[href="#play-1-4"]')`));
@@ -578,7 +581,6 @@ const PARTS = {
     await mouse('#s-view'); const view = await text('#s-view'); await page.key(' '); await sleep(200);
     ok('Space starts the game after a click on the view', /Pause/.test(await text('#s-go')) && await text('#s-view') === view, `${await text('#s-go')} ${await text('#s-view')}`);
     // A double click is one press: it must not answer the question that its first half brought up.
-    const twice = async (sel) => { const [x, y] = await js(`(() => { const e = document.querySelector(${json(sel)}); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); for (const n of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: n }); await sleep(150); };
     const levels = () => js(`Object.keys(window.__cq.store.levels).length`);
     await page.seed(progress(2)); await page.load('#profile'); await twice('#pf-reset');
     ok('a double click does not delete the progress', await levels() === 16 && /again/i.test(await text('#pf-reset')), `${await levels()} ${await text('#pf-reset')}`);
@@ -590,7 +592,7 @@ const PARTS = {
     ok('a double click on Reset keeps the code', await value() === '// mine', await value());
     await twice('#watch-ex'); await sleep(300);
     ok('a double click opens a panel and leaves it open', await js(`!!document.querySelector('.veil')`)); await page.key('Escape'); await sleep(200);
-    await page.load('#play-2-3'); await twice('.tbar a.iconbtn'); await sleep(300);
+    await page.load('#play-2-3'); await twice('.tbar a.iconbtn', 60); await sleep(300);
     ok('two quick presses on Back go up two steps', await js(`location.hash === '#home'`), await js('location.hash')); await page.load('#play-1-2');
     // The last letters before the page goes away.
     await setCode('// my last words'); await page.send('Page.reload'); await sleep(400); await until(`document.readyState === 'complete' && !!document.querySelector('#ed textarea')`, 15000, 'the page again');
@@ -620,6 +622,85 @@ const PARTS = {
     await page.size(390, 844, true); await page.seed(progress(2)); await page.load('#play-2-2'); await js(`${area}.focus(); true`); await sleep(200); await js(`import('./src/util.js').then((u) => { u.toast('This is in your editor now. Tap Run to see it work, or change it first.'); return true; })`); await sleep(200);
     ok('a message leaves Run free', await js(`(() => { const b = document.getElementById('run').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2), t = document.getElementById('toast').getBoundingClientRect(); return !!e.closest('#run') && t.bottom <= b.top + 1; })()`));
   },
+
+  async rules() {
+    // Hearts and stars, what the program printed, today's drills, and the first view of the game.
+    const KEY = 'cppquest.progress.v1', PRACTICE = 'cppquest.practice.v1', fresh = { v: 1, drills: {}, probs: {}, attempts: {}, code: {}, days: {}, today: null, rounds: [], seen: {} };
+    const before = (id, more = {}) => { const levels = {}; for (const l of LEVELS) { if (l.id === id) break; levels[l.id] = { cleared: true, stars: 3, at: 1 }; } return { [KEY]: { ...progress(0)[KEY], levels, ...more } }; };
+    const good = levelById('1-4').solution, wrong = good.replace('- 35', '- 25'), broken = good.replace(';\n', '\n');
+    const att = (id = '1-4') => js(`(() => { const a = window.__cq.store.attempts['${id}'] || {}; return [a.hearts, a.misses, a.lost].join(' '); })()`), hearts = () => js(`document.getElementById('lives').getAttribute('aria-label')`), price = () => text('#output .price');
+    const once = async (code) => { await setCode(code); await run(); return verdict(90000); };
+    let visits = 0; const reload = (hash) => page.load(hash, `?visit=${++visits}`); // another address, or only the part after # would change
+    const open = async (hash) => { await reload(hash); await until(`!!document.querySelector('#ed textarea')`, 9000, hash); };
+    await page.size(390, 844, true);
+    await page.seed(before('1-4')); await open('#play-1-4');
+    await once(wrong); ok('the first failed run says nothing about hearts', await price() === '' && await hearts() === '3 of 3 hearts' && await att() === '3 1 0', await att());
+    await open('#play-1-4'); await once(wrong); ok('the second one says what the next costs, also after a reload', await price() === 'One more failed run costs 1 heart.' && await hearts() === '3 of 3 hearts', await price());
+    await once(broken); ok('the third takes a heart, a build error too', await price() === '3 failed runs: 1 heart is gone.' && await hearts() === '2 of 3 hearts' && await att() === '2 0 1', `${await price()} ${await att()}`);
+    ok('the sentence stands above the long part of the card', await js(`document.querySelector('#output .price').previousElementSibling.classList.contains('ohead')`)); await sleep(120);
+    ok('a screen reader hears it', /^Didn’t build\. 3 failed runs: 1 heart is gone\. Line/.test(await text('#say')), await text('#say'));
+    // One press is one failed run: a double click, and keys held down.
+    await page.seed(before('1-4')); await open('#play-1-4'); await once(wrong); await twice('#run', 140); await verdict(); await sleep(300); ok('a double click on Run is one failed run', await att() === '3 2 0' && await price() === 'One more failed run costs 1 heart.', await att());
+    await js(`document.querySelector('#ed textarea').focus(); true`); for (let i = 0; i < 14; i++) { await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2, autoRepeat: i > 0 }); await sleep(35); } await verdict(); ok('Ctrl and Enter held down too', await att() === '2 0 1', await att());
+    await js(`document.getElementById('run').focus(); true`); for (let i = 0; i < 14; i++) { await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', autoRepeat: i > 0 }); await sleep(35); } await verdict(); await sleep(300); ok('and Enter on the Run button', await att() === '2 1 1', await att());
+    ok('the rule in the hints card names both', (await click('#hint'), /Each hint costs 1 heart, and so do 3 failed runs/.test(await text('#hints'))) && await hearts() === '1 of 3 hearts', await hearts());
+    await once(good); ok('stars are the hearts left, and the page says why', await js(`document.querySelector('.stars').getAttribute('aria-label')`) === '1 of 3 stars' && /3 failed runs cost 1 heart\./.test(await text('.clear-page')), await text('.clear-page'));
+    ok('coins and XP do not change', /\+20\s*XP/.test(await text('.stats')) && /\+50/.test(await text('.stats')), await text('.stats'));
+    const row = `[...document.querySelectorAll('.clear-page details')].find((d) => /See what your program printed/.test(d.textContent))`, printed = () => js(`(() => { const d = ${row}; return d ? [...d.querySelectorAll('pre')].map((x) => x.textContent).join('|') : 'no row'; })()`);
+    ok('the printed text waits in a closed row', await printed() === '65\n45' && await js(`!${row}.open`), await printed());
+    await reload('#clear-1-4'); ok('also after a reload', await printed() === '65\n45', await printed());
+    await page.load('#clear-1-2'); ok('an older level has no such row', await printed() === 'no row', await printed());
+    await open('#play-1-4'); ok('a replay starts with three hearts', await hearts() === '3 of 3 hearts');
+    // No heart left.
+    await page.seed(before('1-4', { attempts: { '1-4': { hearts: 1, hints: 0, misses: 2, lost: 2 } } })); await open('#play-1-4');
+    await once(wrong); ok('the ninth failed run takes the last heart', await hearts() === '0 of 3 hearts' && await att() === '0 0 3', await att());
+    ok('then a hint has no price', await text('#hint') === 'Hint' && !/cost/.test(await js(`document.getElementById('hint').getAttribute('aria-label')`)), await js(`document.getElementById('hint').outerHTML`));
+    await once(wrong); await once(wrong); await once(wrong); ok('and more failed runs cost nothing', await price() === '' && await att() === '0 0 3', await att());
+    await once(good); ok('one star is always left', await js(`document.querySelector('.stars').getAttribute('aria-label')`) === '1 of 3 stars' && /9 failed runs cost 3 hearts\./.test(await text('.clear-page')), await text('.clear-page'));
+    // The last heart goes for a hint while the warning stands there, and with the answer on the page nothing is left to lose.
+    await page.seed(before('1-4', { attempts: { '1-4': { hearts: 1, hints: 1, misses: 1, lost: 0 } } })); await open('#play-1-4'); await once(wrong); const warned = await price(); await click('#hint'); ok('the warning goes with the last heart', /One more/.test(warned) && await price() === '' && await hearts() === '0 of 3 hearts', `${warned} ${await price()}`);
+    await page.seed(before('1-4', { attempts: { '1-4': { hearts: 1, hints: levelById('1-4').hints.length, shown: true, misses: 1, lost: 0 } } })); await open('#play-1-4'); await once(wrong); await once(wrong); ok('no price once the answer is shown', await price() === '' && await hearts() === '1 of 3 hearts', await price());
+    // A crash and an endless loop are failed runs too.
+    await page.seed(before('1-4')); await open('#play-1-4'); await once('#include <iostream>\nusing namespace std;\n\nint main() {\n  int none = 0;\n  cout << 65 / none;\n  return 0;\n}\n'); const crash = await att(); await once('int main() {\n  int n = 0;\n  while (n < 1) {\n    n = n * 2;\n  }\n  return 0;\n}\n'); ok('a crash and an endless loop count', crash === '3 1 0' && await att() === '3 2 0', `${crash} ${await att()}`);
+    // An attempt from the time when failed runs were free.
+    await page.seed(before('1-4', { attempts: { '1-4': { hearts: 3, hints: 0, fails: 5 } } })); await open('#play-1-4'); await once(wrong); ok('failed runs from before the rule do not count', await att() === '3 1 0', await att());
+    // Not the player's fault: no compiler.
+    await js(`import('./src/engine.js').then((e) => { window.__run = e.Engine.run; e.Engine.run = async () => ({ failed: true, error: 'download' }); return true; })`); await once(wrong); ok('a compiler that did not load is no failed run', await att() === '3 1 0' && /Compiler problem/.test(await text('#output')), await text('#output'));
+    await js(`import('./src/engine.js').then((e) => { e.Engine.run = async () => ({ timedOut: true, phase: 'build', limit: 1000 }); return true; })`); await once(wrong); ok('nor is a build that took too long', await att() === '3 1 0' && /Took too long/.test(await text('#output')), await text('#output'));
+    // Practice problems have the same rule.
+    await page.seed({ ...progress(3), [PRACTICE]: fresh }); await open('#solve-even-gems'); for (let i = 0; i < 3; i++) await once('int main() { return 0; }'); const cost = await price(); await once(await js(`window.__cq.loadBank().then((b) => b.problems.find((x) => x.id === 'even-gems').solution)`));
+    ok('a practice problem: heart, stars, reason and printed text', cost === '3 failed runs: 1 heart is gone.' && await js(`location.hash === '#solved-even-gems' && document.querySelector('.stars').getAttribute('aria-label')`) === '2 of 3 stars' && /3 failed runs cost 1 heart\./.test(await text('.clear-page')) && await printed() !== 'no row', `${cost} ${await text('.clear-page')}`);
+    // A timed round has a clock and no hearts.
+    await page.seed({ ...progress(3), [PRACTICE]: fresh }); await page.load('#round'); await until(`!!document.querySelector('[data-round]')`, 9000, 'the rounds'); await click('[data-round="sprint"]'); await click('[data-round="sprint"]'); await until(`!!window.__cq.practice.round`, 9000, 'the round');
+    const id = await js(`window.__cq.practice.round.ids[0]`); await go('#solve-' + id, `!!document.querySelector('#ed textarea')`); for (let i = 0; i < 3; i++) await once('int main() { return 0 }');
+    const inRound = await js(`(() => { const a = window.__cq.practice.attempts['${id}'] || {}; return [a.hearts, a.misses, a.lost].join(' '); })()`); ok('failed runs in a timed round cost nothing', await price() === '' && /^(3 0 0| +)$/.test(inRound), `${await price()} ${inRound}`);
+    await js(`import('./src/round.js').then((r) => { r.endRound(); r.closeRound(); return true; })`); await go('#home'); await go('#solve-' + id, `!!document.querySelector('#ed textarea')`); await once('int main() { return 0 }'); ok('and are not counted later', await hearts() === '3 of 3 hearts' && await price() === '', await hearts());
+    // Printed text is shown as text, with the input when there is one.
+    await page.seed(before('5-6', { lastClear: { id: '5-5', stars: 3, hints: 0, coins: 0, xp: 0, first: false, lost: 0, printed: '<b>gem</b> & 3' } })); await page.load('#clear-5-5');
+    ok('signs of HTML stay text, and the input stands above', await printed() === '5\ngem sword gem potion gem|<b>gem</b> & 3' && await js(`!${row}.querySelector('b')`), await printed());
+    // The way to the next level stays on the screen of small phones and laptops.
+    for (const [w, h] of [[360, 640], [390, 664], [1366, 657], [1440, 789]]) { await page.size(w, h, w < 768); await page.seed(before('1-5', { lastClear: { id: '1-4', stars: 2, hints: 0, coins: 50, xp: 20, first: true, sung: true, lost: 1, printed: '65\n45' } })); await page.load('#clear-1-4'); ok(`${w}x${h}: Next level is on the screen`, await js(`document.querySelector('.clear-actions').getBoundingClientRect().bottom <= innerHeight`)); }
+    await page.size(390, 844, true);
+    // Today's drills on the home screen.
+    const line = () => text('.drills'), day = await js(`import('./src/util.js').then((u) => [u.dayKey(), u.addDays(u.dayKey(), -1)])`), set = (date, i, ids = ['a', 'b', 'c', 'd', 'e']) => ({ [PRACTICE]: { ...fresh, today: { date, ids, i, right: 0 } } });
+    await page.seed({ ...before('1-1'), [PRACTICE]: fresh }); await page.load('#practice'); await until(`/Practice opens soon/.test(document.body.textContent)`, 9000, 'practice'); await go('#home'); ok('no drills before the first level', await line() === '');
+    await open('#play-1-1'); await once(levelById('1-1').solution); await go('#home'); ok('after it there is one, also when Practice was opened before', await line() === 'Today’s quick drill is waiting', await line());
+    await click('.drills'); await until(`location.hash === '#practice' && /1 quick drill/.test(document.body.textContent)`, 9000, 'the drill'); ok('the line leads to it', true);
+    await page.seed({ ...before('2-4'), [PRACTICE]: fresh }); await page.load('#home'); ok('later there are more', await line() === 'Today’s quick drills are waiting', await line());
+    const size = await js(`(() => { const r = document.querySelector('.drills').getBoundingClientRect(), b = document.querySelector('.hero .btn').getBoundingClientRect(); return [Math.round(r.height), r.top >= b.bottom - 1]; })()`); ok('it is big enough to tap and lies free of Play', size[0] >= 44 && size[1], size.join(' '));
+    for (const [name, data, want] of [['a set in the middle', set(day[0], 2), '3 quick drills left for today'], ['the last one', set(day[0], 4), '1 quick drill left for today'], ['a finished set', set(day[0], 5), ''], ['the day after', set(day[1], 5), 'Today’s quick drills are waiting']]) { await page.seed({ ...before('2-4'), ...data }); await page.load('#home'); ok(`${name}: ${want || 'no line'}`, await line() === want, await line()); }
+    await page.seed({ [KEY]: { ...progress(0)[KEY], levels: { '1-8': { cleared: true, stars: 3, at: 1 } } }, [PRACTICE]: fresh }); await page.load('#home'); ok('a boss alone opens the drills of its whole world', await line() === 'Today’s quick drills are waiting', await line());
+    // The game opens as the flat map, and a choice stays.
+    await page.seed(progress(9)); await page.load('#clear-9-8'); const stage = async () => { await click('#play-game'); await until(`/Start/.test((document.getElementById('s-go') || {}).textContent || '')`, 90000, 'the stage'); return text('#s-view'); };
+    ok('the flat map comes first', await stage() === 'Show it as a road', await text('#s-view')); await click('#s-view'); const other = await text('#s-view'); await click('[data-close]'); await sleep(150); await reload('#clear-9-8'); ok('the other view is remembered, also after a reload', other === 'Show the letters as a flat map' && await stage() === other, await text('#s-view')); await click('#s-view'); await click('[data-close]');
+    // Coins in a row above each other come down together there, one square per tick.
+    await open('#play-9-6'); await setCode(levelById('9-6').solution); await js(`(() => { const T = CanvasRenderingContext2D.prototype.translate, R = window.requestAnimationFrame; window.__frames = []; let now = null; CanvasRenderingContext2D.prototype.translate = function (x, y) { if (now) now.push([Math.round(x), y]); return T.call(this, x, y); }; window.requestAnimationFrame = (f) => R((t) => { now = []; f(t); if (now.length) window.__frames.push(now); now = null; }); return true; })()`);
+    await click('#stage'); await until(`/Start/.test((document.getElementById('s-go') || {}).textContent || '') && document.getElementById('s-note').hidden`, 90000, 'the stage'); await click('#s-go'); await sleep(6000);
+    const [close, frames] = await js(`[window.__frames.filter((f) => f.some(([x, y], i) => f.some(([a, b], k) => k > i && a === x && Math.abs(b - y) < 30))).length, window.__frames.length]`); ok('coins above each other keep their distance', frames > 60 && close === 0, `${close} of ${frames} frames`); await click('[data-close]');
+    // Whose is it.
+    await go('#profile'); ok('the profile page names the licences', /code: MIT\. Lessons: CC BY-NC 4\.0/.test(await text('.foot')), await text('.foot'));
+    ok('the licence files are there', await js(`Promise.all(['LICENSE', 'LICENSE-LESSONS.md', 'engine/vendor/LICENSE-LLVM.txt', 'engine/vendor/LICENSE-wasi-libc.txt', 'engine/vendor/COPYRIGHTS.md'].map((f) => fetch(f).then((r) => r.ok))).then((l) => l.every(Boolean))`));
+  },
 };
 
 const started = Date.now();
@@ -627,7 +708,7 @@ try {
   const m = part.match(/^levels-(\d)-(\d)$/);
   if (m) await PARTS.levels(+m[1], +m[2]);
   else if (PARTS[part] && part !== 'levels') await PARTS[part]();
-  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens or again'); process.exitCode = 2; }
+  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again or rules'); process.exitCode = 2; }
   ok('no errors in the page', page.errors.length === 0, page.errors.slice(0, 4).join(' || '));
 } catch (e) { ok('the test ran to its end', false, e.message); await page.shot('stopped').catch(() => {}); if (page.errors.length) console.log('page errors: ' + page.errors.slice(0, 4).join('\n')); }
 await page.close();

@@ -187,7 +187,7 @@ export function createEditor(root, { code = '', label = 'Your C++ code', onInput
   let escArmed = false;
   ta.addEventListener('keydown', (e) => {
     byKey = true;
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (onRun) onRun(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (onRun && !e.repeat) onRun(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); toggleNote(); return; }
     if (e.key === 'Escape') { escArmed = true; return; }
     if (e.key === 'Tab' && !e.altKey && !escArmed) {

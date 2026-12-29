@@ -1,7 +1,7 @@
 // Play tab: the home screen with the map of worlds, and one page per world with its levels.
-import { esc, ic, plural, cover, ring } from './util.js';
-import { WORLDS, bossOf } from './worlds.js';
-import { store, isCleared, isUnlocked, worldOpen, nextLevel, clearedIn, starsIn } from './store.js';
+import { esc, ic, plural, cover, ring, dayKey } from './util.js';
+import { WORLDS, LEVELS, bossOf } from './worlds.js';
+import { store, practice, isCleared, isUnlocked, worldOpen, nextLevel, clearedIn, starsIn } from './store.js';
 import { show, topBar, tabBar, subBar, coinChip } from './view.js';
 
 const starIcons = (n) => [1, 2, 3].map((i) => ic('star', i <= n ? '' : 'off')).join('');
@@ -15,6 +15,16 @@ const heroCard = ({ tag, eyebrow, title, h, meta, done, total, button }) => `<ar
       ${button}
     </div>
   </article>`;
+
+// The way to today's drills, from the first cleared level on and until they are done. The first level opens only one. A
+// set without drills was made before that level, so it does not count.
+function drillLine() {
+  const cleared = LEVELS.filter((l) => isCleared(l.id)), t = practice.today;
+  const set = t && t.date === dayKey() && Array.isArray(t.ids) && t.ids.length ? t : null;
+  const at = set ? set.i || 0 : 0, left = !cleared.length ? 0 : set ? set.ids.length - at : cleared.length === 1 && !cleared[0].boss ? 1 : 5;
+  if (left < 1) return '';
+  return `<a class="link drills" href="#practice">${at ? `${plural(left, 'quick drill')} left for today` : `Today’s quick ${left === 1 ? 'drill is' : 'drills are'} waiting`}</a>`;
+}
 
 export function renderHome() {
   const next = nextLevel();
@@ -37,7 +47,7 @@ export function renderHome() {
     eyebrow: !next ? 'All worlds complete' : done ? 'Continue' : cw.n > 1 ? 'New world' : 'Start here',
     title: esc(target.title), h: 'h1', meta: `Level ${target.index + 1} of ${cw.levels.length} · ${esc(target.skill)}`,
     done, total: cw.levels.length,
-    button: `<a class="btn primary" href="#play-${target.id}">${ic('play')} ${next ? `Play level ${target.index + 1}` : 'Replay the boss'}</a>`,
+    button: `<a class="btn primary" href="#play-${target.id}">${ic('play')} ${next ? `Play level ${target.index + 1}` : 'Replay the boss'}</a>${drillLine()}`,
   })}
       <section class="side" aria-labelledby="h-worlds">
         <div class="sechead"><h2 class="eyebrow" id="h-worlds">Worlds</h2><span class="eyebrow">${open} of ${WORLDS.length} open</span></div>

@@ -82,7 +82,7 @@ export async function renderProfile() {
           <div class="set"><span>Sounds</span><div class="tabs" role="group" aria-label="Sounds"><button type="button" data-sound="" aria-pressed="${!prefs.sound}">Off</button><button type="button" data-sound="1" aria-pressed="${!!prefs.sound}">On</button></div></div>
           <div class="set"><span>Start again from zero</span><button class="btn small ghost" type="button" id="pf-reset">Delete my progress</button></div>
         </div></section>
-        <p class="foot"><span>Real C++ (Clang 22) runs in your browser. Your code never leaves this device.</span><span>Compiler: <a href="engine/vendor/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">licences</a>. Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
+        <p class="foot"><span>Real C++ (Clang 22) runs in your browser. Your code never leaves this device.</span><span>The game’s code: MIT. Lessons: CC BY-NC 4.0, so share them with credit, but not for sale. Compiler: <a href="engine/vendor/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">licences</a>.</span><span>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
       </div>
     </main>${tabBar('profile')}</section>`, 'Profile');
 
