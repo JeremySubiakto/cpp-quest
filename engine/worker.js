@@ -1,45 +1,16 @@
 /* C++ Quest compiler worker (a classic worker, so it needs no bundler).
  *
- * It loads @live-codes/clang-wasm 0.3.0 (Clang 22.1.8 compiled to WebAssembly) and answers two messages:
- *   {type:'init'}                                  -> progress..., then ready or fatal
- *   {type:'run', id, code, input, compileArgs}     -> result
+ * It loads @live-codes/clang-wasm 0.3.0 (Clang 22.1.8 compiled to WebAssembly) and answers three messages:
+ *   {type:'init'}                                        -> progress..., then ready or fatal
+ *   {type:'run', id, code, input, compileArgs, head}     -> running when the program starts, then result
+ *   {type:'warm', code, compileArgs, head}               -> nothing; the next build with the same #include lines is faster
  *
- * The package's own loader trusts whatever host serves the compiler files, so this worker puts a small
- * fetch shim in front of it. For every file under vendor/clang/ the shim:
- *   1. answers from Cache Storage when it can (a course-only cache name, because the course shares its
- *      origin with other sites),
- *   2. otherwise streams the file (or its parts, where a host forced a large file to be split), reporting
- *      real byte progress, and gives up if no data arrives for 30 seconds,
- *   3. checks the bytes against the package's pinned size and SHA-256 receipt before anything uses them,
- *   4. then stores the checked bytes for the next visit.
- */
+ * The package trusts whatever host serves the compiler files. So a small fetch in front of it takes every file under
+ * vendor/clang/ from Cache Storage when it can. Otherwise it streams the file, reports the progress, gives up when
+ * nothing arrives for 30 seconds, and checks size and SHA-256 before anything uses or keeps the bytes. */
 'use strict';
 
-importScripts('vendor/clang-wasm.global.js');
-
-// A program that never stops printing keeps every line in memory until the time limit, which can use up a phone's
-// memory. Stop it after 4 MB. Only the learner's program is instantiated without env imports (clang and lld get env
-// and wasi, memfs gets only env), so the compiler itself is never touched by this.
-const OUTPUT_CAP = 4 * 1024 * 1024;
-const instantiate = WebAssembly.instantiate.bind(WebAssembly);
-WebAssembly.instantiate = async (mod, imports) => {
-  const wasi = imports && !imports.env && imports.wasi_snapshot_preview1;
-  if (!wasi || typeof wasi.fd_write !== 'function') return instantiate(mod, imports);
-  let memory = null;
-  let written = 0;
-  const capped = {
-    ...wasi,
-    fd_write(fd, iovs, count, nwritten) {
-      const ret = wasi.fd_write(fd, iovs, count, nwritten);
-      if (memory) written += new DataView(memory.buffer).getUint32(nwritten, true);
-      if (written > OUTPUT_CAP) throw new Error('output limit: the program printed more than 4 MB');
-      return ret;
-    },
-  };
-  const result = await instantiate(mod, { ...imports, wasi_unstable: capped, wasi_snapshot_preview1: capped });
-  memory = (result.instance || result).exports.memory;
-  return result;
-};
+importScripts('vendor/clang-wasm.global.js', 'runner.js');
 
 const BASE = new URL('vendor/clang/', self.location.href).href;
 const CACHE = 'cppquest-engine-0.3.0';
@@ -186,16 +157,18 @@ self.fetch = async (input, init) => {
   return new Response(buffer, { status: 200 });
 };
 
-let compiler = null;
+let runner = null;
 const message = (err) => String(err && err.message ? err.message : err);
 
-self.onmessage = async (event) => {
-  const msg = event.data || {};
+// One message at a time: a program must not start while a copy of the headers is being made.
+let queue = Promise.resolve();
+self.onmessage = (event) => { queue = queue.then(() => handle(event.data || {})).catch((err) => { self.postMessage({ type: 'fatal', message: message(err) }); }); };
+async function handle(msg) {
   if (msg.type === 'init') {
     const started = performance.now();
     try {
       // No onProgress here: the fetch shim above reports real byte progress for every file.
-      compiler = await self.clangWasm.createCompiler('cpp', { baseUrl: BASE, std: 'gnu++17' });
+      runner = self.cppRunner.create(await self.clangWasm.createCompiler('cpp', { baseUrl: BASE, std: 'gnu++17' }));
       self.postMessage({ type: 'progress', value: 1 });
       self.postMessage({ type: 'ready', ms: Math.round(performance.now() - started), stats: { ...stats, notes: [...stats.notes] } });
     } catch (err) {
@@ -203,19 +176,21 @@ self.onmessage = async (event) => {
     }
     return;
   }
+  if (msg.type === 'warm') {
+    if (!runner) return;
+    const head = msg.head || runner.headOf(msg.code), args = msg.compileArgs || [], had = runner.hasCopy(head, args);
+    await runner.warm(head, args);
+    if (!had && runner.hasCopy(head, args)) self.postMessage({ type: 'copied' });
+    return;
+  }
   if (msg.type === 'run') {
-    if (!compiler) {
+    if (!runner) {
       self.postMessage({ type: 'result', id: msg.id, result: { errors: ['The compiler is not ready.'], exitCode: null, engineDied: true } });
       return;
     }
     const started = performance.now();
-    try {
-      const result = await compiler.run(msg.code, msg.input || '', { compileArgs: msg.compileArgs || [] });
-      self.postMessage({ type: 'result', id: msg.id, result, wallMs: Math.round(performance.now() - started) });
-    } catch (err) {
-      // compiler.run() only throws when the built program itself traps while running (a WebAssembly crash).
-      // Build failures come back as a normal result with errors and compileMs.
-      self.postMessage({ type: 'result', id: msg.id, result: { errors: [message(err)], exitCode: null }, wallMs: Math.round(performance.now() - started) });
-    }
+    const head = msg.head || runner.headOf(msg.code);
+    const result = await runner.run(msg.code, msg.input, msg.compileArgs || [], () => self.postMessage({ type: 'running', id: msg.id }), head);
+    self.postMessage({ type: 'result', id: msg.id, result, wallMs: Math.round(performance.now() - started) });
   }
-};
+}

@@ -1,11 +1,4 @@
-/* C++ Quest, World 3 "Inventory": arrays and vectors.
- *
- * Every level is a function mission: a hidden main() (the level's `harness`, added under the learner's code) reads
- * how many items there are, then the items (and sometimes one more number), calls the function and prints what it
- * gives back. Every harness starts with a new line, so it never joins the learner's last line.
- *
- * Every solution and test here is checked by tools/verify-content.mjs with a real compiler.
- */
+/* C++ Quest, World 3 "Inventory": arrays and vectors. */
 (function () {
   'use strict';
   const HEAD = String.raw`#include <iostream>
@@ -66,7 +59,7 @@ int lastItem(vector<int> bag) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-2', title: 'Gold total', skill: 'for each', tile: 'each',
+      id: '3-2', title: 'Gold total', skill: 'for each', tile: 'each', line: String.raw`for (int g : gold) {`,
       learn: [
         '`for (int g : gold)` visits every item of `gold` in turn, with `g` holding the current one, like `For Each` in VBA.',
         'Keep a running total that starts at 0 and add each item to it, as in the World 1 boss.',
@@ -160,7 +153,7 @@ int best(vector<int> drops) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-4', title: 'Rare items', skill: 'counting with a condition', tile: '>=',
+      id: '3-4', title: 'Rare items', skill: 'counting with a condition', tile: '>=', line: String.raw`if (x > 3) {`,
       learn: [
         'A function can take a vector and a number together: `int countRare(vector<int> items, int minPower)`.',
         'Counting is like COUNTIF in Excel: start at 0, and add 1 for every item that passes the test.',
@@ -266,7 +259,7 @@ vector<int> doubled(vector<int> prices) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-6', title: 'Find the key', skill: 'searching', tile: '-1',
+      id: '3-6', title: 'Find the key', skill: 'searching', tile: '-1', line: String.raw`if (v[i] == 8) {`,
       learn: [
         'To search, loop over the positions with `for (int i = 0; i < n; i++)`, so you know where each item is.',
         '`return i;` ends the function as soon as the item is found. If the loop finishes, the item is not there.',
@@ -440,5 +433,5 @@ int maxProfit(vector<int> prices) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 3, name: 'Inventory', topic: 'Arrays and vectors', levels });
+  root.CQ.worlds.push({ n: 3, name: 'Inventory', topic: 'Arrays and vectors', about: 'Keep lists of values, search them and compare pairs. Ends with two LeetCode classics.', levels });
 })();

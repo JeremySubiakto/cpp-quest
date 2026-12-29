@@ -1,25 +1,33 @@
 # C++ Quest
 
-Learn C++ by playing it like a game. You start with your first `cout` and work up to structs, maps and a few LeetCode problems.
+Learn C++ by playing it like a game. You start with your first `cout` and work up to LeetCode problems, contest questions, reading CSV files and a small arcade game you write yourself.
 
 Play it here: https://jeremysubiakto.github.io/cpp-quest/
 
-The compiler is real. Clang runs in your browser, so your code either builds or it doesn't, same as on a normal setup. The first visit downloads about 28 MB, then your browser keeps it. Your code and progress never leave your device.
+The compiler is real. Clang runs in your browser, so your code either builds or it doesn't, same as on a normal setup. The first visit downloads about 29 MB, then your browser keeps it, and after that the game works offline too. Your code and progress never leave your device.
 
-There are 5 worlds and 40 levels so far, with a boss level at the end of each world. If your code doesn't build, the game explains the error in normal words. It also knows the usual mix-ups from SQL, Excel and VBA.
+There are 9 worlds and 72 levels, with a boss at the end of each world. If your code doesn't build, the game explains the error in normal words. It also knows the usual mix-ups from SQL, Excel and VBA. If you can't see why something goes wrong, step through it line by line and watch the variables change.
+
+The Practice tab has 72 more problems, short drills that work on a phone, timed rounds, and an empty page to try things out.
 
 ## Files
 
-The levels are in `content/`, one file per world. `app.js` is the game, and `engine/` is the compiler and the worker that runs it.
+The levels are in `content/`, one file per world, with the practice problems next to them. `src/` is the game, and `engine/` is the compiler and the worker that runs it. There is no build step.
 
 ## Tests
 
-You need Node 24, clang++ and Chrome.
+You need Node 24, and Chrome for the last one.
 
 ```sh
-node tools/verify-content.mjs              # builds every solution with your own clang++
-node tools/play-e2e.mjs "$PWD" screenshots # plays all 40 levels in headless Chrome
+node tools/verify-content.mjs       # every solution passes and every wrong answer fails
+node tools/test-explain.mjs         # the error explanations
+node tools/test-why.mjs             # the reasons given for wrong answers
+node tools/typos.mjs                # random typos, to find errors with no explanation yet
+node tools/test-trace.mjs           # the line by line view
+node tools/play-e2e.mjs levels-1-3  # plays the levels in headless Chrome
 ```
+
+Before a release, run `node tools/check-files.mjs --write`. It updates the list of files for offline play.
 
 The compiler is [clang-wasm](https://www.npmjs.com/package/@live-codes/clang-wasm) 0.3.0. Its license and notices are in `engine/vendor/`.
 

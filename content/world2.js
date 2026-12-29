@@ -1,11 +1,5 @@
 /* C++ Quest, World 2 "Power Moves": functions and text.
- *
- * From here on, most missions work like LeetCode: the learner writes only a function, and a hidden main() (the
- * level's `harness`, added under the learner's code) reads each test's input, calls the function and prints what
- * it gives back. Every harness starts with a new line, so it never joins the learner's last line.
- *
- * Every solution and test here is checked by tools/verify-content.mjs with a real compiler.
- */
+ * From here on you write a function, and a hidden main() (harness) reads the test and calls it. */
 (function () {
   'use strict';
   const HEAD = String.raw`#include <iostream>
@@ -25,6 +19,20 @@ using namespace std;
   return x * x;
 }
 // square(4) gives back 16`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+int square(int x) {
+  return x * x;
+}
+
+int main() {
+  int side = 4;
+  cout << square(side) << "\n";
+  cout << square(10) << "\n";
+  return 0;
+}
+`,
       task: 'Write `int triple(int x)` so it gives back `x` times 3. The tests call it like this: `cout << triple(x);`',
       starter: HEAD + String.raw`
 int triple(int x) {
@@ -67,6 +75,20 @@ int triple(int x) {
   return a + b;
 }
 // add(2, 3) gives back 5`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+int add(int a, int b) {
+  return a + b;
+}
+
+int main() {
+  int sum = add(2, 3);
+  cout << sum << "\n";
+  cout << add(sum, 10) << "\n";
+  return 0;
+}
+`,
       task: 'A gem is worth 5 coins. Write `int wallet(int coins, int gems)` so it gives back the total value in coins. The tests call it like this: `cout << wallet(coins, gems);`',
       starter: HEAD + String.raw`
 int wallet(int coins, int gems) {
@@ -105,11 +127,31 @@ int wallet(int coins, int gems) {
       learn: [
         '`bool` is a kind of value that is either `true` or `false`, like TRUE and FALSE in Excel.',
         'A comparison such as `hp > 0` already is a `bool`, so a function can give it back directly: `return hp > 0;`',
+        'For more than two cases, put `else if` between them: `if (hp > 50) { ... } else if (hp > 0) { ... } else { ... }`. C++ goes from top to bottom and runs only the first part whose condition is true, like `CASE WHEN` in SQL or IFS in Excel.',
       ],
       example: String.raw`bool isAdult(int age) {
   return age >= 18;
 }
 // isAdult(20) gives back true`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+bool isAdult(int age) {
+  return age >= 18;
+}
+
+int main() {
+  if (isAdult(20)) {
+    cout << "20 may come in\n";
+  }
+  if (isAdult(15)) {
+    cout << "15 may come in\n";
+  } else {
+    cout << "15 must wait\n";
+  }
+  return 0;
+}
+`,
       task: 'The door opens for players at level 10 or higher. Write `bool canOpen(int level)` so it gives back `true` when the door opens. The hidden `main()` prints `OPEN` or `LOCKED` from your answer.',
       starter: HEAD + String.raw`
 bool canOpen(int level) {
@@ -161,6 +203,22 @@ bool canOpen(int level) {
   cout << "\n";
 }
 // line(3) prints ---`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+void line(int n) {
+  for (int i = 0; i < n; i++) {
+    cout << "-";
+  }
+  cout << "\n";
+}
+
+int main() {
+  line(3);
+  line(5);
+  return 0;
+}
+`,
       task: 'The health bar shows one `#` for every 10 hp, rounded down, so 35 hp shows `###`. Write `void bar(int hp)` so it prints the bar, then a new line. The tests call it like this: `bar(hp);`',
       starter: HEAD + String.raw`
 void bar(int hp) {
@@ -293,7 +351,7 @@ string tag(string name) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '2-7', title: 'Vowel hunt', skill: 'letters in a loop', tile: "'a'",
+      id: '2-7', title: 'Vowel hunt', skill: 'letters in a loop', tile: "'a'", line: String.raw`if (w[i] == 's') {`,
       learn: [
         'A loop can visit every letter: `word[i]` is the letter at position `i`, from 0 to `word.size() - 1`.',
         'One letter goes in single quotes: `word[i] == \'a\'`. Text in double quotes, like `"a"`, is a different kind of value and cannot be compared with one letter.',
@@ -413,5 +471,5 @@ bool isPalindrome(string word) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 2, name: 'Power Moves', topic: 'Functions and text', levels });
+  root.CQ.worlds.push({ n: 2, name: 'Power Moves', topic: 'Functions and text', about: 'Write your own functions and work with text, the way LeetCode asks for answers.', levels });
 })();

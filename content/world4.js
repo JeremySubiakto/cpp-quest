@@ -1,11 +1,4 @@
-/* C++ Quest, World 4 "Characters": structs and classes.
- *
- * Every level has a hidden main() (the level's `harness`, added under the learner's code). Levels 4-1 to 4-6 share
- * one Hero struct; 4-6 to 4-8 have the learner fill in functions inside a struct or class. Every harness starts
- * with a new line, so it never joins the learner's last line.
- *
- * Every solution and test here is checked by tools/verify-content.mjs with a real compiler.
- */
+/* C++ Quest, World 4 "Characters": structs and classes. */
 (function () {
   'use strict';
   const HEAD = String.raw`#include <iostream>
@@ -37,6 +30,24 @@ struct Hero {
 // prints Ana, then 15
 cout << h.name << "\n";
 cout << h.attack << "\n";`,
+      watch: String.raw`#include <iostream>
+#include <string>
+using namespace std;
+
+struct Hero {
+  string name;
+  int hp;
+  int attack;
+};
+
+int main() {
+  Hero h = {"Ana", 100, 15};
+  cout << h.name << "\n";
+  h.hp = h.hp - 30;
+  cout << h.hp << "\n";
+  return 0;
+}
+`,
       task: 'The starter already makes `Hero`. A hero\'s power is its hp plus 2 times its attack. Write `int power(Hero h)` so it gives back that power. The input is the name, hp and attack, and the tests call `cout << power(h);`.',
       starter: HEAD + HERO + String.raw`
 int power(Hero h) {
@@ -121,6 +132,30 @@ string card(Hero h) {
 h.name = "Bo";
 h.hp = 80;
 h.attack = 12;`,
+      watch: String.raw`#include <iostream>
+#include <string>
+using namespace std;
+
+struct Hero {
+  string name;
+  int hp;
+  int attack;
+};
+
+Hero makeBo() {
+  Hero h;
+  h.name = "Bo";
+  h.hp = 80;
+  h.attack = 12;
+  return h;
+}
+
+int main() {
+  Hero b = makeBo();
+  cout << b.name << " " << b.hp << "\n";
+  return 0;
+}
+`,
       task: 'A new hero at level `level` has 50 plus 10 times the level in hp, and 5 times the level in attack. Write `Hero makeHero(string name, int level)` so it gives back that hero. The input is the name and the level. The hidden `main()` prints the name, hp and attack.',
       starter: HEAD + HERO + String.raw`
 Hero makeHero(string name, int level) {
@@ -171,6 +206,26 @@ Hero makeHero(string name, int level) {
 }
 // int n = 5; addOne(n);
 // now n is 6`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+void addOne(int& x) {
+  x = x + 1;
+}
+
+void addOneToCopy(int x) {
+  x = x + 1;
+}
+
+int main() {
+  int n = 5;
+  addOne(n);
+  cout << n << "\n";
+  addOneToCopy(n);
+  cout << n << "\n";
+  return 0;
+}
+`,
       task: 'This `heal` changes a copy, so the hero never heals. Fix it so it changes the hero itself, and keep hp at most 100. The input is the hero, then the amount. The hidden `main()` calls `heal(h, amount);` and prints `h.hp`.',
       starter: HEAD + HERO + String.raw`
 void heal(Hero h, int amount) {
@@ -216,6 +271,28 @@ void heal(Hero& h, int amount) {
 };
 // prints Bo
 cout << party[1].name << "\n";`,
+      watch: String.raw`#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Hero {
+  string name;
+  int hp;
+  int attack;
+};
+
+int main() {
+  vector<Hero> party = {
+    {"Ana", 100, 15},
+    {"Bo", 80, 22},
+  };
+  for (Hero h : party) {
+    cout << h.name << " " << h.attack << "\n";
+  }
+  return 0;
+}
+`,
       task: 'Write `string strongest(vector<Hero> party)` so it gives back the name of the hero with the highest attack. If two share it, give back the first of them. The input is how many heroes, then each one\'s name, hp and attack. The tests call `cout << strongest(party);`.',
       starter: HEAD + HERO + String.raw`
 string strongest(vector<Hero> party) {
@@ -276,6 +353,24 @@ string strongest(vector<Hero> party) {
     coins = coins + n;
   }
 };`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+struct Box {
+  int coins;
+  void add(int n) {
+    coins = coins + n;
+  }
+};
+
+int main() {
+  Box b = {10};
+  b.add(5);
+  b.add(20);
+  cout << b.coins << "\n";
+  return 0;
+}
+`,
       task: 'Fill in the two functions inside `Hero`. `hit(damage)` takes `damage` off `hp`, but `hp` never goes below 0. `alive()` gives back `true` while `hp` is above 0. The input is the hero, how many hits, then the hits. The hidden `main()` prints the hp left and `ALIVE` or `DOWN`.',
       starter: HEAD + String.raw`
 struct Hero {
@@ -347,6 +442,30 @@ public:
     return on;
   }
 };`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+class Lamp {
+  bool on = false;
+public:
+  void flip() {
+    on = !on;
+  }
+  bool isOn() {
+    return on;
+  }
+};
+
+int main() {
+  Lamp lamp;
+  lamp.flip();
+  if (lamp.isOn()) {
+    cout << "The lamp is on\n";
+  }
+  lamp.flip();
+  return 0;
+}
+`,
       task: 'Fill in the Wallet. `add(n)` puts `n` coins in. `spend(n)` takes `n` coins out and gives back `true`, but only when there are enough coins. Otherwise it changes nothing and gives back `false`. The input is the starting coins and how many commands, then commands such as `add 5`, `spend 3` and `balance`. The hidden `main()` prints `OK` or `NO` for each spend, and the coins for each balance.',
       starter: HEAD + String.raw`
 class Wallet {
@@ -439,6 +558,31 @@ public:
   }
 };
 // Door d(3); starts with 3 keys`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+class Door {
+  int keys;
+public:
+  Door(int k) {
+    keys = k;
+  }
+  bool open() {
+    if (keys == 0) {
+      return false;
+    }
+    keys--;
+    return true;
+  }
+};
+
+int main() {
+  Door d(1);
+  cout << d.open() << "\n";
+  cout << d.open() << "\n";
+  return 0;
+}
+`,
       task: 'Write the `Party` class. `Party(tanks, healers, dps)` sets how many slots each role has. `join(role)` takes a slot and gives back `true` if one is free for that role, or gives back `false` if not. The input is the three slot counts and how many players, then each player\'s role. The hidden `main()` prints `true` or `false` for each.',
       starter: HEAD + String.raw`
 class Party {
@@ -500,5 +644,5 @@ public:
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 4, name: 'Characters', topic: 'Structs and classes', levels });
+  root.CQ.worlds.push({ n: 4, name: 'Characters', topic: 'Structs and classes', about: 'Group values into structs and classes, like the rows of a table that can also act.', levels });
 })();

@@ -1,19 +1,12 @@
-/* C++ Quest, World 1 "Boot Up": first programs, from the first cout to a boss level.
- *
- * Each level: learn (short paragraphs, `code` in backticks), example (a code block), task, starter code,
- * tests (the first one is shown as the example; the rest are hidden), hints (each costs a heart), the
- * reference solution, and rewards. Output is compared line by line, ignoring spaces at the ends of lines
- * and blank lines at the end.
- *
- * Every solution and test here is checked by tools/verify-content.mjs with a real compiler.
- */
+/* C++ Quest, World 1 "Boot Up": first programs.
+ * The first test of a level is shown as the example, the rest are hidden. */
 (function () {
   'use strict';
   const START = String.raw`#include <iostream>
 using namespace std;
 
 int main() {
-  // Write your code here
+  // Write your code on the next line
 
   return 0;
 }
@@ -23,7 +16,7 @@ int main() {
     {
       id: '1-1', title: 'Hello, world', skill: 'cout', tile: 'cout',
       learn: [
-        'The first two lines load C++\'s screen and keyboard tools (`cout`, `cin`) and let you use their short names. Keep them at the top of every program.',
+        'In the editor a small program is already there. Its first two lines load C++\'s screen and keyboard tools (`cout`, `cin`) and let you use their short names. Leave them at the top.',
         'The program runs the lines inside `int main() { }` from top to bottom. `return 0;` ends it and reports that all went well, so write your code above that line. Text after `//` is a note for people; C++ skips it.',
         '`cout << "text";` prints text on the screen. Every instruction ends with `;`, like a full stop.',
         'Text goes between double quotes, like `"Hi!"`. In C++, single quotes (the ones SQL uses for text) hold just one character, so `\'Hi\'` does not work.',
@@ -149,13 +142,14 @@ int main() {
       id: '1-5', title: 'Read the input', skill: 'cin', tile: 'cin',
       learn: [
         'Most programs read their data instead of having it written into the code. `cin >> x;` reads the next number into x.',
-        'From here on, missions test your program with inputs you cannot see, the way LeetCode and contests do. Your code has to work for any numbers.',
+        'From here on, missions test your program with inputs you cannot see, as contests and LeetCode do (a site to practise for coding interviews). Your code has to work for any numbers.',
         'Print only what the mission asks for: no "Enter a number" prompts and no labels like "Sum:", because your output is checked against the expected output exactly.',
       ],
       example: String.raw`int a;
 cin >> a;
 // input 21 prints 42
 cout << a * 2 << "\n";`,
+      watchInput: '21\n',
       task: 'Read two whole numbers and print their sum.',
       starter: START,
       tests: [
@@ -192,6 +186,19 @@ int main() {
 } else {
   cout << "Keep going\n";
 }`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+int main() {
+  int coins = 120;
+  if (coins >= 100) {
+    cout << "Rich\n";
+  } else {
+    cout << "Keep going\n";
+  }
+  return 0;
+}
+`,
       task: 'Read a score. Print `PASS` if it is 60 or more, otherwise print `TRY AGAIN`.',
       starter: START,
       tests: [
@@ -272,6 +279,23 @@ for (int i = 0; i < n; i++) {
   cin >> v;
   total += v;
 }`,
+      watch: String.raw`#include <iostream>
+using namespace std;
+
+int main() {
+  int n;
+  cin >> n;
+  int total = 0;
+  for (int i = 0; i < n; i++) {
+    int v;
+    cin >> v;
+    total += v;
+  }
+  cout << total << "\n";
+  return 0;
+}
+`,
+      watchInput: '3\n5 -2 9\n',
       task: 'Read n, then n treasure values. Print the total on the first line and the biggest value on the second line.',
       starter: START,
       tests: [
@@ -311,5 +335,5 @@ int main() {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 1, name: 'Boot Up', topic: 'First programs', levels });
+  root.CQ.worlds.push({ n: 1, name: 'Boot Up', topic: 'First programs', about: 'Print, do math, read input, and use if and for. Everything later builds on these.', levels });
 })();

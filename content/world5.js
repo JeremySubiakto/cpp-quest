@@ -1,11 +1,4 @@
-/* C++ Quest, World 5 "Toolbox": map, set and sort.
- *
- * Every level has a hidden main() (the level's `harness`, added under the learner's code) that reads "how many,
- * then the items" and calls the learner's function. Every harness starts with a new line, so it never joins the
- * learner's last line.
- *
- * Every solution and test here is checked by tools/verify-content.mjs with a real compiler.
- */
+/* C++ Quest, World 5 "Toolbox": map, set and sort. */
 (function () {
   'use strict';
   const HEAD = String.raw`#include <iostream>
@@ -78,7 +71,7 @@ vector<int> sorted(vector<int> loot) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '5-2', title: 'Leaderboard', skill: 'sort and reverse', tile: 'top 3',
+      id: '5-2', title: 'Leaderboard', skill: 'sort and reverse', tile: 'top 3', line: String.raw`reverse(v.begin(), v.end());`,
       learn: [
         'To go from highest to lowest, sort first, then flip the order with `reverse(v.begin(), v.end());`.',
         'To keep at most 3, loop while `i < 3 && i < n`. The loop stops at 3, or sooner when there are fewer scores.',
@@ -276,7 +269,7 @@ map<string, int> countWords(vector<string> words) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '5-6', title: 'Majority vote', skill: 'reading a map', tile: 'n / 2',
+      id: '5-6', title: 'Majority vote', skill: 'reading a map', tile: 'n / 2', line: String.raw`for (auto p : counts) {`,
       learn: [
         'To read a whole map, loop over it: `for (auto p : counts)`. Each `p` is a pair: `p.first` is the key and `p.second` is its value. `auto` lets C++ work out the type for you.',
         'Count everything first, then look for the winner in a second loop.',
@@ -332,7 +325,7 @@ int majority(vector<int> votes) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '5-7', title: 'Two potions, faster', skill: 'map lookups', tile: 'one pass',
+      id: '5-7', title: 'Two potions, faster', skill: 'map lookups', tile: 'one pass', line: String.raw`cout << seen.count(7) << "\n";`,
       learn: [
         'The World 3 version checked every pair, which gets slow with long lists. With a map, one pass is enough.',
         'For each potion `i`, the partner you need has power `target - potions[i]`. Keep `map<int, int> seen` from power to position. If the partner is already in `seen`, you have the pair. If not, store this potion with `seen[potions[i]] = i;`.',
@@ -448,5 +441,5 @@ bool isAnagram(string a, string b) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 5, name: 'Toolbox', topic: 'map, set and sort', levels });
+  root.CQ.worlds.push({ n: 5, name: 'Toolbox', topic: 'map, set and sort', about: "Sort, count, remove duplicates and look things up fast with C++'s own tools.", levels });
 })();
