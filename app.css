@@ -168,7 +168,8 @@ a.row:hover,button.row:hover{background:var(--raise)}
 .gutter span{display:block;padding-right:14px}
 .gutter span.cur{color:var(--ink);background:var(--curline)}
 .gutter span.err{color:var(--bad);font-weight:600;background:var(--errline)}
-.code-area{position:relative;flex:1 0 auto;min-width:calc(100% - var(--code-size)*2.92)}
+/* As tall as the program and not as the panel, so the text box covers all of it. */
+.code-area{position:relative;flex:1 0 auto;min-width:calc(100% - var(--code-size)*2.92);height:max-content;min-height:100%}
 .code-area pre,.code-area textarea{margin:0;padding:12px 16px 14px 0;font:400 var(--code-size)/1.8 var(--mono);letter-spacing:0;tab-size:2;-moz-tab-size:2;white-space:pre;word-wrap:normal;border:0}
 .code-area pre{padding-right:0;color:var(--code-ink);pointer-events:none;min-height:100%}
 .code-area pre .line{display:block;padding-right:16px}
@@ -208,11 +209,11 @@ a.row:hover,button.row:hover{background:var(--raise)}
 .actions .btn.ghost{background:linear-gradient(var(--raise),var(--raise)),var(--bg)}
 .actions .btn.ghost:disabled{opacity:1;color:var(--ink3)}
 /* While the symbol keys are up, Run sits above them, with or without a keyboard (--kb is its height). */
-.keys-up .actions{bottom:calc(56px + var(--kb,0px))}
+.keys-up .actions{bottom:calc(56px + var(--kb,0px));padding-bottom:12px}
 .kbd{display:none;align-items:center;margin-left:4px;padding:3px 6px;border-radius:6px;background:rgba(0,0,0,.16);font:700 11px/1 var(--body)}
 
 /* Symbol keys for phones, shown above the on-screen keyboard while the editor has focus */
-.keys{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:0;margin-bottom:8px;z-index:40;display:flex;overflow:hidden;padding:0;border-radius:var(--rb);background:#1C112A;box-shadow:inset 0 0 0 1px var(--sep),0 8px 24px rgba(0,0,0,.4)}
+.keys{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:0;margin-bottom:8px;z-index:40;display:flex;overflow:hidden;padding:0;border-radius:var(--rb);background:#1C112A;box-shadow:inset 0 0 0 1px var(--sep),0 8px 24px rgba(0,0,0,.4);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* The row scrolls sideways; the fade at the right edge shows there are more keys, and goes away at the end. */
 .keyrow{display:flex;flex:1;min-width:0;padding:0 8px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 .keyrow::-webkit-scrollbar{display:none}
@@ -223,7 +224,7 @@ a.row:hover,button.row:hover{background:var(--raise)}
 
 /* Level clear */
 .clear{overflow-x:clip}
-.clear-page{position:relative;min-height:calc(100dvh - 70px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding-block:12px 24px;text-align:center}
+.clear-page{position:relative;min-height:calc(100dvh - 70px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding-block:12px max(24px,env(safe-area-inset-bottom,0px));text-align:center}
 .clear-page::before{content:"";position:absolute;left:50%;top:10%;width:360px;height:360px;margin-left:-180px;border-radius:50%;background:radial-gradient(circle,var(--halo) 0%,transparent 66%);pointer-events:none}
 .clear-page>.eyebrow{margin:auto 0 -8px}
 .clear-page>.clear-actions{margin-top:auto;padding-top:10px}
@@ -292,6 +293,12 @@ a.row:hover,button.row:hover{background:var(--raise)}
   .mission-page .actions{grid-area:actions;position:static;background:none;justify-content:flex-end;padding:0 0 18px}
   .mission-page .actions .btn,.mission-page .actions .btn.primary{flex:0 0 auto;min-width:168px}
   .mission-page .actions .btn.ghost{background:var(--raise)}
+  /* An iPad: with a keyboard of its own the symbol keys get room below Run. Above a keyboard on the screen Run floats, as on a phone. */
+  .keys-up .mission-page .actions{padding-bottom:calc(68px + var(--kb,0px))}
+  .kb-up .mission-page{margin-bottom:calc(80px + var(--kb,0px))}
+  .kb-up .mission-page .actions{position:fixed;bottom:calc(56px + var(--kb,0px));padding:0 32px 12px;pointer-events:none}
+  .kb-up .mission-page .actions .btn{pointer-events:auto}
+  .kb-up .mission-page .actions .btn.ghost{background:linear-gradient(var(--raise),var(--raise)),var(--bg)}
   .learn .toggle{display:none}
   .kbd{display:inline-flex}
   .big{font-size:60px}
@@ -371,13 +378,13 @@ mark{background:rgba(255,122,138,.22);color:inherit;border-radius:3px}
 .model>.label{margin:4px 0 6px}
 /* Low windows, phones and laptops alike: the way to the next level stays on the screen. */
 @media (max-height:800px){
-  .clear-page{gap:9px;padding-block:2px 14px}
+  .clear-page{gap:9px;padding-block:2px max(14px,env(safe-area-inset-bottom,0px))}
   .clear-page .model summary{padding:11px 0}
   .clear-page .stats>div{padding-block:9px}
   .clear-page>.clear-actions{padding-top:6px}
 }
 @media (max-height:960px){
-  .clear-page:has(.say-it){gap:9px;padding-block:2px 14px}
+  .clear-page:has(.say-it){gap:9px;padding-block:2px max(14px,env(safe-area-inset-bottom,0px))}
   .clear-page:has(.say-it) .model summary{padding:11px 0}
   .clear-page:has(.say-it) .stats>div{padding-block:9px}
   .clear-page:has(.say-it)>.clear-actions{padding-top:6px}
@@ -576,7 +583,7 @@ mark{background:rgba(255,122,138,.22);color:inherit;border-radius:3px}
   .sheet{border-radius:var(--r);max-height:calc(100dvh - 48px);padding-bottom:0}
   .watch .sheet{height:min(860px,calc(100dvh - 48px));border-radius:var(--r)}
   .stage .sheet{height:min(860px,calc(100dvh - 48px));border-radius:var(--r)}
-  .wbar{display:flex}
+  .wbar{display:flex;padding-bottom:12px}
   .wbar .btn{min-width:128px}
   .wbar input{flex:1}
   .wbar .wcount{position:static}
@@ -611,4 +618,18 @@ mark{background:rgba(255,122,138,.22);color:inherit;border-radius:3px}
   .stage .pad{grid-area:2/2;align-content:center}
   .stage .views{grid-area:3/2}
 }
+/* Watch it run on a phone on its side: the whole window beside the notch, the code left and the boxes right of it. */
+@media (max-height:520px) and (min-width:560px){
+  .veil.watch{padding:0}
+  .watch .sheet{max-width:none;height:100dvh;max-height:100dvh;border-radius:0;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  .wbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .wcode{min-height:0;border-right:1px solid var(--sep)}
+}
 @media (prefers-reduced-motion:reduce){.stars.pop .ic{animation:none!important}}
+/* Safari on a Mac draws the slider's track nearly as dark as the panel. */
+@supports (font:-apple-system-body){.wbar input::-webkit-slider-runnable-track{background:linear-gradient(rgba(178,165,255,.35),rgba(178,165,255,.35)) center/100% 4px no-repeat}}
+/* A press on the text or icon in a button counts as one on the button. Otherwise Safari puts a focus ring on what gets the focus next. */
+button *{pointer-events:none}
+/* A window about 1,000 px wide, such as a large iPad held upright: with a Play button the row above the code was wider than its panel. */
+@media (min-width:1000px) and (max-width:1179px){.play:not(.lab) .etabs:has(#stage){gap:0}.play:not(.lab) .etabs:has(#stage) .mini{padding:0 6px}.play:not(.lab) .etabs:has(#stage) .std{display:none}}
+@media (min-width:1000px) and (max-width:1060px){.mission-page:not(.bare,.lab-page) .etabs .std{display:none}}

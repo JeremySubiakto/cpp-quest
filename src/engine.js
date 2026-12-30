@@ -12,7 +12,7 @@ export function testInput(t) { if (typeof t.input !== 'function') return t.input
 
 export const RUN_LIMIT_MS = 5000;    // for the learner's program alone; the worker says when it starts
 const BUILD_LIMIT_MS = 90000;        // for the build before it, which can be slow on an old phone
-const MAX_BUILDS = 30;
+const MAX_BUILDS = 150;
 export const COMPILER_MB = 29;
 export const Engine = (() => {
   let worker = null;
@@ -24,7 +24,7 @@ export const Engine = (() => {
   let seq = 0;
   let loadStarted = 0;
   let wanted = null;         // the program whose #include lines should be read ahead, so its next build is fast
-  let builds = 0;            // on this worker; the package keeps about 3 MB of each
+  let builds = 0;            // on this worker; each one leaves a little behind
   let keeps = false;         // the compiler's files stay on this device, so a new worker needs no download
   const pending = new Map(); // id -> { done, clear, running }
   const listeners = new Set();
@@ -39,13 +39,19 @@ export const Engine = (() => {
   const hiddenSoFar = () => hiddenMs + (hiddenAt != null ? performance.now() - hiddenAt : 0);
   const emit = () => listeners.forEach((fn) => { try { fn(state, progress); } catch (e) { /* a view went away */ } });
   function settleAll(message) { for (const [id, p] of pending) { pending.delete(id); p.clear(); p.done(message); } }
+  // What this browser lacks is said at once, before 29 MB are fetched for nothing.
+  function cannot(why) { state = 'failed'; lastError = why; emit(); return Promise.resolve(false); }
   function start() {
-    const w = new Worker('engine/worker.js');
+    if (typeof WebAssembly !== 'object') return cannot('WebAssembly is switched off in this browser.');
+    if (typeof DecompressionStream !== 'function') return cannot('This browser is too old: it has no DecompressionStream.');
+    let w;
+    try { w = new Worker('engine/worker.js'); } catch (e) { return cannot(String((e && e.message) || e)); }
     worker = w;
     builds = 0;
     state = 'loading';
     progress = 0;
     loadStarted = Date.now();
+    const hiddenBefore = hiddenSoFar();
     emit();
     ready = new Promise((resolve) => {
       readyResolve = resolve;
@@ -54,15 +60,19 @@ export const Engine = (() => {
         const m = e.data || {};
         if (m.type === 'progress') { progress = m.value; emit(); }
         else if (m.type === 'ready') { state = 'ready'; keeps = !!m.stats && m.stats.cacheUsable && !m.stats.notes.length; readyResolve = null; emit(); resolve(true); sendWarm(); }
-        else if (m.type === 'fatal') { state = 'failed'; lastError = m.message; readyResolve = null; settleAll({ result: { errors: [lastError], exitCode: null, engineDied: true } }); emit(); resolve(false); }
-        else if (m.type === 'copied') { builds += 5; if (builds >= MAX_BUILDS) tidy(); } // a new set of #include lines takes as much memory as five builds or more
+        else if (m.type === 'fatal' && hiddenSoFar() - hiddenBefore > 1000) {
+          // A phone freezes a page in the background, and the download breaks off. That is no news for the player: start again.
+          const again = () => { if (w === worker) { w.terminate(); start().then(resolve); } };
+          if (page.hidden) page.addEventListener('visibilitychange', again, { once: true }); else again();
+        } else if (m.type === 'fatal') { state = 'failed'; lastError = m.message; readyResolve = null; settleAll({ result: { errors: [lastError], exitCode: null, engineDied: true } }); emit(); resolve(false); }
+        else if (m.type === 'copied') { builds += 5; if (builds >= MAX_BUILDS) tidy(); } // a new set of #include lines leaves more behind than a build
         else if (m.type === 'running') { const p = pending.get(m.id); if (p) p.running(); }
         else if (m.type === 'result') { const p = pending.get(m.id); if (p) { pending.delete(m.id); p.clear(); p.done({ result: m.result || {} }); } }
       };
       w.onerror = (e) => {
         if (w !== worker) return;
+        lastError = (e && e.message) || (state === 'loading' && !progress ? 'The first file of the compiler did not arrive. Is there a connection?' : 'The compiler stopped unexpectedly.');
         state = 'failed';
-        lastError = (e && e.message) || 'The compiler stopped unexpectedly.';
         const r = readyResolve;
         readyResolve = null;
         settleAll({ result: { errors: [lastError], exitCode: null, engineDied: true } });
@@ -111,7 +121,7 @@ export const Engine = (() => {
     let ok = await ensure();
     if (!ok && state === 'idle') ok = await ensure(); // stopped while we waited: start a fresh worker
     if (!ok) return { failed: true, error: lastError };
-    const w = worker;
+    const w = worker, runLimit = opts.limit || RUN_LIMIT_MS;
     let hiddenRun = 0; // how long the page was hidden while the program ran
     const out = await new Promise((resolve) => {
       const id = ++seq;
@@ -131,32 +141,35 @@ export const Engine = (() => {
       pending.set(id, {
         done: (x) => { if (phase === 'run') hiddenRun = hiddenSoFar() - hiddenAtStart; resolve(x); },
         clear: () => clearTimeout(timer),
-        running() { phase = 'run'; limit = opts.limit || RUN_LIMIT_MS; startedAt = performance.now(); hiddenAtStart = hiddenSoFar(); arm(limit); },
+        // The program ends itself when its time is up (engine/limit.js). This clock is for one that hangs all the same.
+        running() { phase = 'run'; limit = runLimit; startedAt = performance.now(); hiddenAtStart = hiddenSoFar(); arm(limit + 1500); },
       });
       arm(limit);
-      w.postMessage({ type: 'run', id, code, input, compileArgs, head: opts.head });
+      w.postMessage({ type: 'run', id, code, input, compileArgs, head: opts.head, limit: runLimit });
     });
     if (out.restarted) {
       if (alive && !alive()) return { gone: true }; // nobody waits for this run any more, so it is not run again
       if (tries < 2) return run(code, input, compileArgs, alive, opts, tries + 1);
       return { failed: true, error: 'The compiler restarted several times. Reload the page to try again.' };
     }
-    // Only a new worker can end a program that never stops. Start it now, so the next Run does not wait for it.
+    // It hangs all the same, so only a new worker helps. Start it now, so the next Run does not wait for it.
     if (out.timedOut && worker === w) { stop(); setTimeout(() => { if (state === 'idle') ensure(); }, 50); }
     const r = out.result;
     if (!r) return out;
-    if (r.compileMs > 0) builds++;
+    if (r.compileMs > 0 || r.ended) builds++;
     if (builds >= MAX_BUILDS) tidy();
     // The compiler died, or it failed without naming an error in the code: not the learner's fault. Start a new one.
     if (r.engineDied || (r.errors && r.errors.length && r.compileMs != null && !r.errors.some(isDiagnostic))) {
       if (worker === w) stop();
       return { failed: true, error: r.errors.join(' ') };
     }
-    // A laptop keeps a hidden tab running, so a slow program could pass there. Judge it again with the page in view.
-    if (r.runMs > (opts.limit || RUN_LIMIT_MS) && hiddenRun > 0) {
+    // A laptop keeps a hidden tab running, but slowly: a slow program could pass there, and a good one take too long.
+    // Judge it again with the page in view.
+    if ((r.ended || r.runMs > runLimit) && hiddenRun > 0) {
       if (page.hidden) await new Promise((ok) => page.addEventListener('visibilitychange', ok, { once: true }));
       return run(code, input, compileArgs, alive, opts, tries);
     }
+    if (r.ended) return { timedOut: true, limit: runLimit, phase: 'run' }; // this worker goes on
     return out;
   }
   return {

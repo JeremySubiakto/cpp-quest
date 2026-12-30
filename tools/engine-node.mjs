@@ -25,8 +25,24 @@ if (!isMainThread) {
     return new Response(await readFile(new URL('vendor/clang/' + url.slice(BASE.length).split(/[?#]/)[0], HERE)), { status: 200 });
   };
   globalThis.self = globalThis;
+  // CQ_CLANG_MB: clang and the linker get no more memory than that, as on a phone that has no more left.
+  const most = Number(process.env.CQ_CLANG_MB) * 16, Plain = WebAssembly.Module;
+  const capped = (from) => {
+    const b = from.slice();
+    let p = 8;
+    const num = () => { let n = 0, k = 1, x; do { x = b[p++]; n += (x & 127) * k; k *= 128; } while (x > 127); return n; };
+    for (;;) { const id = b[p++], end = num() + p; p = end; if (id === 5) { b.set([(most & 127) | 128, ((most >> 7) & 127) | 128, most >> 14], end - 3); return b; } }
+  };
+  if (most) WebAssembly.Module = class extends Plain { constructor(b) { super(b.length > 16e6 ? capped(b) : b); } };
+  // CQ_NO_ROOM=5: the fifth time that clang or the linker starts, it ends as it does when it gets no memory.
+  const Start = WebAssembly.Instance;
+  let left = Number(process.env.CQ_NO_ROOM);
+  if (left) WebAssembly.Instance = function (mod, use) {
+    const made = new Start(mod, use), wasi = use && use.env && use.wasi_snapshot_preview1;
+    return wasi && --left === 0 ? { exports: { ...made.exports, _start() { wasi.proc_exit(70); } } } : made;
+  };
   vm.runInThisContext(readFileSync(new URL('vendor/clang-wasm.global.js', HERE), 'utf8') + '\n;globalThis.clangWasm = clangWasm;');
-  vm.runInThisContext(readFileSync(new URL('runner.js', HERE), 'utf8'));
+  for (const f of ['limit.js', 'lean.js', 'runner.js']) vm.runInThisContext(readFileSync(new URL(f, HERE), 'utf8'));
   const runner = globalThis.cppRunner.create(await globalThis.clangWasm.createCompiler('cpp', { baseUrl: BASE, std: 'gnu++17' }));
   parentPort.postMessage({ ready: true });
   let queue = Promise.resolve();
@@ -34,7 +50,7 @@ if (!isMainThread) {
     queue = queue.then(async () => {
       const head = m.head || runner.headOf(m.code);
       if (!m.plain) await runner.warm(head, m.args);
-      const r = await runner.run(m.code, m.input, m.args, () => parentPort.postMessage({ id: m.id, running: true }), head);
+      const r = await runner.run(m.code, m.input, m.args, () => parentPort.postMessage({ id: m.id, running: true }), head, m.limit);
       parentPort.postMessage({ id: m.id, r });
     });
   });
@@ -61,13 +77,14 @@ class Pool {
       const r = await new Promise((ok) => {
         const id = Math.random();
         let timer = setTimeout(() => ok({ timedOut: true, phase: 'build' }), 90000);
-        w.jobs.set(id, { running: () => { clearTimeout(timer); timer = setTimeout(() => ok({ timedOut: true, phase: 'run' }), limit); }, done: (x) => { clearTimeout(timer); ok(x); } });
-        w.postMessage({ id, code, input: inputs[i], args, head, plain });
+        w.jobs.set(id, { running: () => { clearTimeout(timer); timer = setTimeout(() => ok({ timedOut: true, phase: 'run' }), limit + 3000); }, // it ends itself at its limit, see engine/limit.js
+           done: (x) => { clearTimeout(timer); ok(x); } });
+        w.postMessage({ id, code, input: inputs[i], args, head, plain, limit });
       });
       out.push(r);
       const built = !(r.errors && r.errors.length && r.compileMs != null);
-      // A program that never stops, or a compiler that crashed: this worker is of no use any more.
-      if (r.timedOut || r.engineDied) { this.drop(w); w = i + 1 < inputs.length && !(wants && wants[i] !== null) ? await this.take() : null; if (!w) break; continue; }
+      // A program that hangs, or a compiler that crashed: this worker is of no use any more.
+      if ((r.timedOut && !r.ended) || r.engineDied) { this.drop(w); w = i + 1 < inputs.length && !(wants && wants[i] !== null) ? await this.take() : null; if (!w) break; continue; }
       if (!built) break;
       if (wants && wants[i] !== null && !(r.exitCode === 0 && sameOutput(r.stdout, wants[i]))) break;
     }

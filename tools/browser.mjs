@@ -14,7 +14,7 @@ export const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // `keep` is a folder for the browser profile, so the compiler stays cached between runs.
 export async function open({ root = ROOT, keep = null, shots = null } = {}) {
   if (shots) await mkdir(shots, { recursive: true });
-  let online = true, wait = 0;
+  let online = true, wait = 0, lost = '';
   const seen = [];
   const server = createServer(async (req, res) => {
     if (!online) { req.socket.destroy(); return; }
@@ -23,6 +23,7 @@ export async function open({ root = ROOT, keep = null, shots = null } = {}) {
       const url = new URL(req.url, 'http://x');
       const p = decodeURIComponent(url.pathname).replace(/^\/+/, '').replace(/(^|\/)$/, '$1index.html');
       if (p === 'seed') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>seed</title>'); return; }
+      if (typeof lost === 'function' ? lost(p, req) : lost && p === lost) { req.socket.destroy(); return; }
       const f = normalize(join(root, p));
       if (!f.startsWith(normalize(root))) throw new Error('outside');
       const d = await readFile(f);
@@ -33,7 +34,7 @@ export async function open({ root = ROOT, keep = null, shots = null } = {}) {
   });
   // The kept compiler belongs to the page's address, so a kept profile needs the same port each time.
   const wanted = keep ? 8950 + (Math.abs([...keep].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 40) : 0;
-  await new Promise((ok, no) => { server.once('error', no); server.listen(wanted, '127.0.0.1', ok); });
+  await new Promise((ok, no) => { server.once('error', (e) => (e.code === 'EADDRINUSE' ? server.listen(0, '127.0.0.1', ok) : no(e))); server.listen(wanted, '127.0.0.1', ok); }); // another part may have it: then any port, and the compiler is loaded again
   const base = `http://127.0.0.1:${server.address().port}/`;
   const profile = keep || await mkdtemp(join(tmpdir(), 'cq-play-'));
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -43,8 +44,8 @@ export async function open({ root = ROOT, keep = null, shots = null } = {}) {
   const control = (path, method = 'GET') => fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/${path}`, { method, signal: AbortSignal.timeout(20000) }).then((r) => r.json()); // a browser that froze at its start must not block the tests
   const close = async () => { stop(); server.close(); await sleep(150); if (!keep) await rm(profile, { recursive: true, force: true }).catch(() => {}); };
   const first = await attach((await control('list')).find((t) => t.type === 'page').webSocketDebuggerUrl, { base, seen, shots });
-  // tab() opens another tab of the same browser, with the same storage. `slow` holds back every answer of the server.
-  return Object.defineProperties({ ...first, close, tab: async () => attach((await control('new?about:blank', 'PUT')).webSocketDebuggerUrl, { base, seen, shots }) }, { online: { set(v) { online = v; } }, slow: { set(v) { wait = v; } } });
+  // tab() opens another tab of the same browser, with the same storage. `slow` holds back every answer of the server, and the file named in `lost` never arrives (or those for which it says yes).
+  return Object.defineProperties({ ...first, close, tab: async () => attach((await control('new?about:blank', 'PUT')).webSocketDebuggerUrl, { base, seen, shots }) }, { online: { set(v) { online = v; } }, slow: { set(v) { wait = v; } }, lost: { set(v) { lost = v; } } });
 }
 
 // The controls of one tab.
@@ -74,6 +75,8 @@ async function attach(address, { base, seen, shots }) {
     async shot(name, full) { if (!shots) return; let clip; if (full) clip = { x: 0, y: 0, width: await js('innerWidth'), height: Math.min(await js('Math.ceil(document.documentElement.scrollHeight)'), 9000), scale: 1 }; const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!clip, ...(clip ? { clip } : {}) }); await writeFile(join(shots, name + '.png'), Buffer.from(r.result.data, 'base64')); },
     // Signs go without a key code: the number of # or . would mean another key.
     async key(key, mods = 0, code) { const text = key.length === 1 ? key : key === 'Enter' ? '\r' : undefined; await send('Input.dispatchKeyEvent', { type: text && !mods ? 'keyDown' : 'rawKeyDown', key, code: code || key, text: mods ? undefined : text, modifiers: mods, windowsVirtualKeyCode: { Enter: 13, Tab: 9, Backspace: 8, Escape: 27, ArrowLeft: 37, ArrowRight: 39, ' ': 32 }[key] || (/^[a-z\d]$/i.test(key) || mods ? key.toUpperCase().charCodeAt(0) : 0) }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods }); },
+    // Text from an input method, and from many phone keyboards: composed first, then accepted.
+    async compose(text) { await send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }); await sleep(30); await send('Input.insertText', { text }); await sleep(40); },
     async click(selector) { await until(`!!document.querySelector(${JSON.stringify(selector)})`, 8000, selector); await js(`document.querySelector(${JSON.stringify(selector)}).click(); true`); },
   };
 }

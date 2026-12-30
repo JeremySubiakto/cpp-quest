@@ -204,7 +204,7 @@ export async function renderDrills(kind) {
     } else {
       const parts = shuffled(d.lines.map((text, i) => ({ text, i })), rnd);
       if (parts.every((p, i) => p.i === i)) parts.push(parts.shift());
-      body = `<ol class="build" id="d-build" aria-label="Your order"></ol><div class="parts" id="d-parts">${parts.map((p) => `<button type="button" data-i="${p.i}">${highlightBlock(p.text.trim())}</button>`).join('')}</div><button class="btn ghost small" type="button" id="d-check" disabled>Check</button>`;
+      body = `<ol class="build" id="d-build" role="list" aria-label="Your order"></ol><div class="parts" id="d-parts">${parts.map((p) => `<button type="button" data-i="${p.i}">${highlightBlock(p.text.trim())}</button>`).join('')}</div><button class="btn ghost small" type="button" id="d-check" disabled>Check</button>`;
     }
     $('d-main').innerHTML = `<div class="card drill"><p class="eyebrow">${{ read: 'Read', fill: 'Fill the gap', fix: 'Find the mistake', order: 'Put in order' }[d.type]}${item.again ? ' · once more' : ''}</p><h2 class="ask">${md(d.ask)}</h2>${body}<div id="d-why" hidden></div><button class="btn primary" type="button" id="d-next" hidden>${nextLabel()}</button></div>`;
     $('d-next').addEventListener('click', next);

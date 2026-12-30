@@ -26,7 +26,7 @@ if ((html.match(block) || [''])[0].trim() !== wantLinks) problems.push('index.ht
 // The offline list.
 let sw = read('sw.js');
 const list = vm.runInNewContext(sw.slice(sw.indexOf('const FILES = ['), sw.indexOf('];', sw.indexOf('const FILES = [')) + 2) + '; FILES');
-for (const f of [...js('src'), ...js('content'), 'app.css', 'engine/worker.js', 'engine/runner.js']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
+for (const f of [...js('src'), ...js('content'), ...js('engine'), 'app.css']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
 for (const f of list) if (f !== './' && !existsSync(join(root, f))) problems.push(`sw.js: ${f} does not exist`);
 
 if (!html.includes((sw.match(/FONT_CSS = '([^']+)'/) || [])[1])) problems.push('sw.js: FONT_CSS is not the font address in index.html');
@@ -38,7 +38,7 @@ if (process.argv.includes('--write')) { sw = sw.replace(/VERSION = '[^']*'/, `VE
 if (!sw.includes(`VERSION = '${version}'`)) problems.push('sw.js: the version is out of date (run this with --write)');
 
 // Emojis, hosts and sizes.
-const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', 'engine/worker.js', 'engine/runner.js', ...js('src'), ...js('content'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
+const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', ...js('engine'), ...js('src'), ...js('content'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
 const HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'jeremysubiakto.github.io', 'www.w3.org', 'www.npmjs.com', '127.0.0.1', 'engine.local', 'x'];
 for (const f of files) {
   const s = read(f);
@@ -47,7 +47,7 @@ for (const f of files) {
   if (/\/Users\/|\/private\/tmp/.test(s) && f !== 'tools/check-files.mjs') problems.push(`${f}: has a path from this computer`);
 }
 // Nothing may stand above the first comment of these: a test that changes them must work on a copy.
-for (const f of ['engine/worker.js', 'engine/runner.js', 'sw.js']) if (!/^\/[/*]/.test(read(f))) problems.push(`${f}: does not start with its own comment`);
+for (const f of [...js('engine'), 'sw.js']) if (!/^\/[/*]/.test(read(f))) problems.push(`${f}: does not start with its own comment`);
 const kb = (fs) => Math.round(fs.reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1024);
 console.log(problems.length ? problems.map((p) => 'FAIL ' + p).join('\n') : 'All files check out.');
 console.log(`first load: ${first.size} scripts, ${kb([...first, 'index.html', 'app.css'])} KB before compression; practice adds ${kb(js('content').filter((f) => !/world/.test(f)))} KB when opened`);

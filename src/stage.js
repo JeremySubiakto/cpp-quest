@@ -243,7 +243,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
   }
   const onKeyUp = (e) => { if (KEYMAP[e.key] === held) held = ''; };
   const onBlur = () => { held = ''; }; // the key comes up in another window
-  const onHide = () => { if (document.hidden && state === 'playing') toggle(); };
+  const onHide = () => { if (!document.hidden) return; held = ''; if (state === 'playing') toggle(); };
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);

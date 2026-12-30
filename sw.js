@@ -5,14 +5,14 @@
  * The compiler's big files are left alone: engine/worker.js checks and keeps those itself.
  * To switch it off for everyone, publish a sw.js that only calls self.registration.unregister(). */
 'use strict';
-const VERSION = '3239829184aa'; // a fingerprint of the files below, written by tools/check-files.mjs --write
+const VERSION = '35f1243a3889'; // a fingerprint of the files below, written by tools/check-files.mjs --write
 const CACHE = `cppquest-app-${VERSION}`;
 const FONTS = 'cppquest-fonts-v1';
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap';
 const WAIT_MS = 4000;
 const FILES = [
   './', 'app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
-  'engine/worker.js', 'engine/runner.js', 'engine/vendor/clang-wasm.global.js',
+  'engine/worker.js', 'engine/limit.js', 'engine/lean.js', 'engine/runner.js', 'engine/vendor/clang-wasm.global.js',
   ...['bank', 'editor', 'engine', 'explain', 'highlight', 'home', 'lab', 'lab-store', 'main', 'mission', 'practice', 'profile', 'program', 'round', 'sound', 'stage', 'store', 'trace', 'util', 'view', 'watch', 'worlds'].map((f) => `src/${f}.js`),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `content/world${n}.js`),
   ...['problems-1', 'problems-2', 'problems-3', 'problems-4', 'drills-1', 'drills-2', 'phrases', 'samples'].map((f) => `content/${f}.js`),
@@ -43,6 +43,7 @@ async function page(event) {
   try {
     const r = await Promise.race([net, late(WAIT_MS)]);
     fromCopy.delete('any');
+    event.waitUntil(kept('./').then((copy) => copy || makeCopy()).catch(() => {})); // Safari can empty its caches and keep this worker
     return r;
   } catch (e) {
     const hit = await kept('./');

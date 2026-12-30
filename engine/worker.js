@@ -2,15 +2,15 @@
  *
  * It loads @live-codes/clang-wasm 0.3.0 (Clang 22.1.8 compiled to WebAssembly) and answers three messages:
  *   {type:'init'}                                        -> progress..., then ready or fatal
- *   {type:'run', id, code, input, compileArgs, head}     -> running when the program starts, then result
+ *   {type:'run', id, code, input, compileArgs, head, limit} -> running when the program starts, then result
  *   {type:'warm', code, compileArgs, head}               -> nothing; the next build with the same #include lines is faster
  *
  * The package trusts whatever host serves the compiler files. So a small fetch in front of it takes every file under
- * vendor/clang/ from Cache Storage when it can. Otherwise it streams the file, reports the progress, gives up when
- * nothing arrives for 30 seconds, and checks size and SHA-256 before anything uses or keeps the bytes. */
+ * vendor/clang/ from Cache Storage when it can. Otherwise it streams the file, reports the progress and gives up when
+ * nothing arrives for 30 seconds. Size and SHA-256 are checked before anything uses the bytes, kept ones too. */
 'use strict';
 
-importScripts('vendor/clang-wasm.global.js', 'runner.js');
+importScripts('vendor/clang-wasm.global.js', 'limit.js', 'lean.js', 'runner.js');
 
 const BASE = new URL('vendor/clang/', self.location.href).href;
 const CACHE = 'cppquest-engine-0.3.0';
@@ -48,15 +48,18 @@ async function sha256Hex(buffer) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Is a kept copy whole? Where the browser makes no fingerprint, its size has to do.
+const isGood = async (buffer, receipt) => !receipt || (buffer.byteLength === receipt.bytes && (await sha256Hex(buffer).catch(() => receipt.sha256)) === receipt.sha256);
+
 // Streams one file. Returns null when the host has no such file. Throws if the download stalls.
-async function fetchStreamed(name) {
+async function fetchStreamed(name, size, cache) {
   const controller = new AbortController();
   let watchdog = setTimeout(() => controller.abort(), STALL_MS);
   const rearm = () => { clearTimeout(watchdog); watchdog = setTimeout(() => controller.abort(), STALL_MS); };
   let counted = 0;
   try {
     // 'same-origin' so this also works on a host that needs a login cookie
-    const res = await realFetch(BASE + name, { credentials: 'same-origin', signal: controller.signal });
+    const res = await realFetch(BASE + name, { credentials: 'same-origin', cache, signal: controller.signal });
     if (!res.ok) return { status: res.status, bytes: null };
     if (!res.body || typeof res.body.getReader !== 'function') {
       clearTimeout(watchdog); // no progress is visible on this path, so a slow download must not count as a stall
@@ -66,19 +69,19 @@ async function fetchStreamed(name) {
       return { status: res.status, bytes: whole, counted };
     }
     const reader = res.body.getReader();
-    const chunks = [];
+    let bytes = new Uint8Array(size);
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       rearm();
-      chunks.push(value);
-      counted += value.byteLength;
+      const end = counted + value.byteLength;
+      if (end > bytes.length) { const bigger = new Uint8Array(Math.max(end, bytes.length * 2)); bigger.set(bytes); bytes = bigger; }
+      bytes.set(value, counted);
+      counted = end;
       bump(value.byteLength);
+      free(value);
     }
-    const bytes = new Uint8Array(counted);
-    let offset = 0;
-    for (const c of chunks) { bytes.set(c, offset); offset += c.byteLength; }
-    return { status: res.status, bytes, counted };
+    return { status: res.status, bytes: counted === bytes.length ? bytes : bytes.slice(0, counted), counted };
   } catch (err) {
     bump(-counted);
     if (controller.signal.aborted) throw new Error(`The download of ${name} stopped for ${STALL_MS / 1000} seconds. Check the connection, then reload the page.`);
@@ -89,15 +92,17 @@ async function fetchStreamed(name) {
 }
 
 // Returns the first copy that passes the receipt. A copy that fails (for example a host that answers a
-// missing file with a web page) is skipped rather than trusted, and the next place is tried.
-async function download(rel) {
+// missing file with a web page) is skipped rather than trusted, and the next place is tried. The browser may have kept
+// such an answer, so then all places are asked once more, past its cache.
+async function download(rel, cache = 'default') {
   const receipt = RECEIPTS[rel];
   const problems = [];
+  let came = false; // did any place answer with a file?
   for (const names of placesFor(rel)) {
     const pieces = [];
     let counted = 0;
     for (const name of names) {
-      const got = await fetchStreamed(name);
+      const got = await fetchStreamed(name, receipt ? Math.ceil(receipt.bytes / names.length) : 1024, cache);
       if (!got.bytes) { problems.push(`${name}: HTTP ${got.status}`); pieces.length = 0; break; }
       pieces.push(got.bytes);
       counted += got.counted || 0;
@@ -112,10 +117,12 @@ async function download(rel) {
       buffer = joined.buffer;
     }
     if (!receipt) return buffer;
+    came = true;
     if (buffer.byteLength !== receipt.bytes) { bump(-counted); problems.push(`${names.join(' + ')}: ${buffer.byteLength} bytes, expected ${receipt.bytes}`); continue; }
     if ((await sha256Hex(buffer)) !== receipt.sha256) { bump(-counted); problems.push(`${names.join(' + ')}: wrong SHA-256`); continue; }
     return buffer;
   }
+  if (came && cache === 'default') return download(rel, 'reload');
   throw new Error(`No good copy of ${rel} was found, so it was not used (${problems.join('; ')}).`);
 }
 
@@ -130,6 +137,44 @@ async function openCache() {
   }
 }
 
+/* ---------- unpacking with little memory ---------- */
+const free = self.cppLean.free;
+// A file in small pieces. Given a whole .gz file at once, WebKit unpacks all of it into one more copy.
+const PIECE = 262144;
+function inPieces(buffer) {
+  let at = 0;
+  return new ReadableStream({ pull(c) { if (at < buffer.byteLength) c.enqueue(new Uint8Array(buffer, at, Math.min(PIECE, buffer.byteLength - at))); else c.close(); at += PIECE; } }, { highWaterMark: 0 });
+}
+async function unpack(buffer) {
+  const reader = inPieces(buffer).pipeThrough(new DecompressionStream('gzip')).getReader();
+  const all = new Uint8Array(new DataView(buffer).getUint32(buffer.byteLength - 4, true)); // a .gz file ends with its unpacked size
+  let used = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return all;
+    all.set(value, used);
+    used += value.byteLength;
+    free(value);
+  }
+}
+
+// The compiler and the linker, 62 MB unpacked. The package would keep these bytes for good and copy them twice on the way.
+// So it gets a stub of 8 bytes, and when it wants the stub compiled, it gets the program that was compiled here. One at a
+// time, and the bytes are gone right after.
+const PROGRAMS = ['bin/clang.wasm.gz', 'bin/lld.wasm.gz'];
+const compiled = new Map(); // the last byte of the stub -> the program
+const compile = WebAssembly.compile.bind(WebAssembly);
+WebAssembly.compile = (bytes) => (bytes.byteLength === 8 && compiled.get(bytes[7])) || compile(bytes);
+let turn = Promise.resolve();
+function answer(rel, buffer) {
+  const n = PROGRAMS.indexOf(rel) + 1;
+  if (!n) return new Response(rel.endsWith('.gz') ? inPieces(buffer) : buffer, { status: 200 });
+  const made = turn.then(async () => { const bytes = await unpack(buffer); free(buffer); const mod = await compile(bytes); free(bytes); return mod; });
+  turn = made.catch(() => {}); // the package reports what went wrong
+  compiled.set(n, made);
+  return new Response(new Uint8Array([0, 97, 115, 109, 0, 0, 0, n]), { status: 200 });
+}
+
 self.fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input && input.url) || '';
   if (!url.startsWith(BASE)) return realFetch(input, init);
@@ -137,24 +182,24 @@ self.fetch = async (input, init) => {
   const key = BASE + rel;
   const cache = await openCache();
   if (cache) {
-    const hit = await cache.match(key);
-    if (hit) {
-      const buffer = await hit.arrayBuffer();
+    const hit = await cache.match(key).catch(() => null);
+    const buffer = hit && await hit.arrayBuffer().catch(() => null);
+    if (buffer && await isGood(buffer, RECEIPTS[rel])) { // a kept copy that was damaged is fetched again
       stats.cacheBytes += buffer.byteLength;
       bump(buffer.byteLength);
-      return new Response(buffer, { status: 200 });
+      return answer(rel, buffer);
     }
   }
   const buffer = await download(rel);
   stats.networkBytes += buffer.byteLength;
   if (cache) {
     try {
-      await cache.put(key, new Response(buffer.slice(0), { status: 200 }));
+      await cache.put(key, new Response(buffer, { status: 200 }));
     } catch (err) {
       stats.notes.push(`Could not keep ${rel} for the next visit (${err && err.message ? err.message : err}).`);
     }
   }
-  return new Response(buffer, { status: 200 });
+  return answer(rel, buffer);
 };
 
 let runner = null;
@@ -190,7 +235,7 @@ async function handle(msg) {
     }
     const started = performance.now();
     const head = msg.head || runner.headOf(msg.code);
-    const result = await runner.run(msg.code, msg.input, msg.compileArgs || [], () => self.postMessage({ type: 'running', id: msg.id }), head);
+    const result = await runner.run(msg.code, msg.input, msg.compileArgs || [], () => self.postMessage({ type: 'running', id: msg.id }), head, msg.limit);
     self.postMessage({ type: 'result', id: msg.id, result, wallMs: Math.round(performance.now() - started) });
   }
 }

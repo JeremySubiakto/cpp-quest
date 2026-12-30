@@ -7,7 +7,7 @@ function audio() {
   const A = window.AudioContext || window.webkitAudioContext;
   if (!A) return null;
   if (!ctx) ctx = new A();
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // phones start it only after a tap
+  if (ctx.state !== 'running') ctx.resume().catch(() => {}); // phones start it only in a tap, and stop it for a call
   return ctx;
 }
 // One note: a start time, a pitch, a length, and how loud. Soft attack and a long fade, so nothing clicks.
@@ -32,4 +32,6 @@ const SOUNDS = {
   crash: (a) => note(a, 0, 196, 0.4, 0.09, 'sawtooth', 62),
   over: (a) => [523, 440, 349, 262].forEach((hz, i) => note(a, i * 0.14, hz, 0.35)),
 };
+// Safari starts sound only inside a press, but most sounds come later, when a Run is done. So every press wakes it.
+if (typeof document !== 'undefined') for (const e of ['click', 'keydown']) document.addEventListener(e, audio, true);
 export function play(name) { const a = audio(); if (a && SOUNDS[name]) { try { SOUNDS[name](a); } catch (e) { /* a sound is never worth an error */ } } }

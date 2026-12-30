@@ -26,8 +26,9 @@ async function route() {
   hideKeys();
   const mine = ++turn;
   const h = location.hash.slice(1);
-  const back = !!history.state;
-  if (!back) history.replaceState({ seen: 1 }, '');
+  const back = !!history.state && !!history.state.seen; // not `sheet`: Safari leaves a panel's mark on the screen that takes its place
+  if (!back) try { history.replaceState({ seen: 1 }, ''); } catch (e) { /* Safari allows 100 changes in 10 seconds */ }
+  history.scrollRestoration = 'manual'; // the places are kept here (tops). Every time, because Safari forgets it with each new step
   here = null;
   let m;
   if ((m = h.match(/^play-(\d+-\d+)$/)) && byId.has(m[1])) {
@@ -68,11 +69,11 @@ async function route() {
 }
 
 applyPrefs();
-history.scrollRestoration = 'manual'; // route() keeps the places itself (tops)
 if (history.state && history.state.sheet) history.back(); // a reload closed the panel: its step goes too
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', () => closeDialog(true));
 window.addEventListener('scroll', () => { if (here !== null && here === location.hash.slice(1)) tops[here] = window.scrollY; }, { passive: true });
+if ($('start')) $('start').remove(); // the sentence in index.html for a game that has not started
 // Another tab cleared something: draw the map or a list again, but never a page someone is typing in.
 onOtherTab(() => { if (!/^(?:play|solve|lab|today|more|drills|round)/.test(location.hash.slice(1))) route(); });
 route();

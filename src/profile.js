@@ -93,7 +93,7 @@ export async function renderProfile() {
   });
   $('pf-copy').addEventListener('click', async () => toast((await copyText(backupText())) ? 'Copied. Paste it with Load on your other device. Your code is only in the file.' : 'Copying is not allowed here. Save a file instead.'));
   if ($('pf-save')) $('pf-save').addEventListener('click', () => {
-    if (share) { navigator.share({ files: [file()] }).then(() => toast('Saved. It holds your progress and your code.')).catch(() => { /* closed without saving */ }); return; }
+    if (share) { navigator.share({ files: [file()] }).then(() => toast('Saved. It holds your progress and your code.')).catch((e) => { if (e && e.name !== 'AbortError') toast('Saving did not work here. Copy your progress as text instead.'); }); return; }
     const url = URL.createObjectURL(file());
     const a = document.createElement('a');
     a.href = url;

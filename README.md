@@ -4,7 +4,7 @@ Learn C++ by playing it like a game. You start with your first `cout` and work u
 
 Play it here: https://jeremysubiakto.github.io/cpp-quest/
 
-The compiler is real. Clang runs in your browser, so your code either builds or it doesn't, same as on a normal setup. The first visit downloads about 29 MB, then your browser keeps it, and after that the game works offline too. Your code and progress never leave your device.
+The compiler is real. Clang runs in your browser, so your code either builds or it doesn't, same as on a normal setup. The first visit downloads about 29 MB, then your browser keeps it, and after that the game works offline too. It needs a browser from 2023 or later, so iOS 16.4 or newer on an iPhone. Your code and progress never leave your device.
 
 There are 9 worlds and 72 levels, with a boss at the end of each world. If your code doesn't build, the game explains the error in normal words. It also knows the usual mix-ups from SQL, Excel and VBA. If you can't see why something goes wrong, step through it line by line and watch the variables change.
 
@@ -24,6 +24,7 @@ node tools/test-explain.mjs         # the error explanations
 node tools/test-why.mjs             # the reasons given for wrong answers
 node tools/typos.mjs                # random typos, to find errors with no explanation yet
 node tools/test-trace.mjs           # the line by line view
+node tools/test-limit.mjs           # programs that never end
 node tools/play-e2e.mjs levels-1-3  # plays the levels in headless Chrome
 ```
 

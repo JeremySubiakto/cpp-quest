@@ -8,6 +8,8 @@
 //   screens      every screen at five widths, keyboard and screen reader basics, profile, backup
 //   again        what went wrong once: full storage, old tabs, phone keyboards, lines out of view
 //   rules        hearts and stars, what the program printed, today's drills, the first view of the game
+//   editor       long programs, pasted text, the symbol keys of a phone
+//   trouble      programs that never end, files that get lost, old browsers, blocked features, progress that is not kept
 // The parts do not depend on each other. Two at a time is a good number for a laptop.
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -28,6 +30,11 @@ const levelById = (id) => LEVELS.find((l) => l.id === id);
 // Two presses on the same spot, the pause between them in ms.
 const twice = async (sel, pause = 0) => { const [x, y] = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); for (const n of [1, 2]) { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: n }); await sleep(n === 1 ? pause : 150); } };
 const text = (sel) => js(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`);
+const area = `document.querySelector('#ed textarea')`, json = JSON.stringify;
+// Puts text with | as the caret into the editor, and reads it back the same way.
+const put = (s) => js(`(() => { const ta = ${area}, s = ${json(s)}, i = s.indexOf('|'); ta.focus(); ta.value = s.replace('|', ''); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.setSelectionRange(i, i); return true; })()`);
+const caret = () => js(`(() => { const ta = ${area}; return ta.value.slice(0, ta.selectionStart) + '|' + ta.value.slice(ta.selectionStart); })()`);
+const press = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(120); };
 
 const PARTS = {
   async levels(from, to) {
@@ -251,7 +258,7 @@ const PARTS = {
       const k = await answer(false); await sleep(60);
       ok(`${topic}: a wrong answer (${k}) shows the right one and why`, /Not quite/.test(await text('#d-why')) && (await text('#d-why')).length > 30, await text('#d-why'));
       if (topic === 'lists') await page.shot('drill-wrong');
-      kinds.add(k);
+      kinds.add(k); if (k === 'order') ok('the picked lines are a list for a screen reader too', await js(`document.getElementById('d-build').getAttribute('role') === 'list'`));
       for (let i = 0; i < 14; i++) { await click('#d-next'); await sleep(50); if (await js(`!!document.querySelector('.drill.end')`)) break; kinds.add(await answer(true)); await sleep(50); }
       ok(`${topic}: the set ends, and the missed one came back once`, await js(`!!document.querySelector('.drill.end')`) && /7 of 8|\d of \d/.test(await text('.drill.end h2')));
     }
@@ -458,6 +465,8 @@ const PARTS = {
     ok('the next Back leaves the page', await js(`location.hash === '#practice'`), await js('location.hash'));
     await go('#play-3-3'); await click('[data-skill]'); await sleep(100); await click('.veil .sheet-body a[href^="#play-"]'); await sleep(300);
     const there = await js('location.hash'); await back();
+    await go('#play-3-3'); await click('[data-skill]'); await sleep(100); await click('.veil .sheet-body a[href^="#play-"]'); await sleep(300); await click('#watch-ex'); await sleep(200); await page.key('Escape'); await sleep(300);
+    ok('closing a panel on a level that a panel opened stays there', await js('location.hash') === there && await js(`!document.querySelector('.veil')`), await js('location.hash')); await go('#play-3-3');
     ok('a link in a panel opens the level, and one Back returns', there !== '#play-3-3' && await js(`location.hash === '#play-3-3' && !document.querySelector('.veil')`), there);
     await page.size(390, 844, true); await go('#world-3'); await js('window.scrollTo(0, 420); true'); await sleep(120); const top = await js('window.scrollY'); await go('#play-3-8'); await back(); await sleep(200);
     ok('Back shows a list where it was', top > 50 && Math.abs(await js('window.scrollY') - top) < 5, `${top} ${await js('window.scrollY')}`);
@@ -484,18 +493,18 @@ const PARTS = {
     const from = Date.now(); await load('#home', '?offline=1');
     ok('on a dead slow line the game opens from the copy', Date.now() - from < 9000, `${Date.now() - from} ms`);
     page.slow = 0;
-    await js(`navigator.serviceWorker.getRegistration().then((r) => r.unregister())`);
+    // A system update can empty the caches and keep the worker. One visit with a network makes the copy again.
+    await js(`caches.keys().then((l) => Promise.all(l.map((k) => caches.delete(k))))`); await load('#home', '?offline=1'); await until(`caches.keys().then((l) => l.some((k) => k.startsWith('cppquest-app-')))`, 15000, 'the new copy').catch(() => {}); await sleep(500);
+    page.online = false; await load('#practice', '?offline=1').catch(() => {}); ok('a lost offline copy comes back at the next visit', await js(`!!document.querySelector('.practice')`).catch(() => false)); page.online = true;
+    await load('#home', '?offline=1'); await js(`navigator.serviceWorker.getRegistration().then((r) => r.unregister())`);
   },
   // What went wrong once and must not come back.
   async again() {
     const kept = (key) => js(`JSON.parse(localStorage.getItem('cppquest.${key}.v1') || 'null')`);
-    const area = `document.querySelector('#ed textarea')`, value = () => js(`${area}.value`), json = JSON.stringify;
-    // Puts text with | as the caret into the editor, and reads it back the same way.
-    const put = (s) => js(`(() => { const ta = ${area}, s = ${json(s)}, i = s.indexOf('|'); ta.focus(); ta.value = s.replace('|', ''); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.setSelectionRange(i, i); return true; })()`);
-    const caret = () => js(`(() => { const ta = ${area}; return ta.value.slice(0, ta.selectionStart) + '|' + ta.value.slice(ta.selectionStart); })()`);
+    const value = () => js(`${area}.value`);
     const type = async (s) => { for (const ch of s) await page.key(ch === '\n' ? 'Enter' : ch); };
     const say = (text) => page.send('Input.insertText', { text }); // a phone keyboard sends text without a key
-    const mouse = async (sel) => { const [x, y] = await js(`(() => { const b = document.querySelector(${json(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(120); };
+    const mouse = async (sel) => { const [x, y] = await js(`(() => { const b = document.querySelector(${json(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); await press(x, y); };
 
     // The editor, with real keys.
     await page.size(1280, 800, false); await page.seed(progress(2)); await page.load('#play-1-4');
@@ -505,6 +514,14 @@ const PARTS = {
     ok('an open { above does not double the next }', (await value()).split('}').length === 3, json(await value()));
     await put('std;\n|'); await type('('); await page.key('Backspace'); await type('x');
     ok('taking back a pair keeps the caret on its line', await caret() === 'std;\nx|', json(await caret()));
+    await put('std;\n|'); await type('('); await page.key('Backspace'); await js(`document.execCommand('undo'); true`); await sleep(60);
+    ok('and undo brings the pair back', await value() === 'std;\n()', json(await value()));
+    await put('std;\n  |'); await page.key('Tab', 8);
+    ok('taking the indent of an empty last line back leaves the line', await value() === 'std;\n', json(await value()));
+    // Safari draws each line a little less high than Chrome, so a place that is worked out and not measured drifts down the page.
+    await put(`int main() {\n${Array.from({ length: 58 }, (_, i) => `  a[${i}] = f(${i});`).join('\n')}\n  a[58] = f(|58);\n}`); await sleep(80);
+    const off = await js(`(() => { const m = [...document.querySelectorAll('.marks i')], l = document.querySelectorAll('.hl .line')[59]; return m.length === 2 ? Math.max(...m.map((i) => Math.abs(i.getBoundingClientRect().top - l.getBoundingClientRect().top))) : 'no boxes'; })()`);
+    ok('the boxes around a pair sit on it, also far down', off < 1, off);
     await put("  cout << 'Hi|;"); await type('"');
     ok('a " that ends a text in single quotes comes alone', await value() === `  cout << 'Hi";`, await value());
     await put('  // one t|wo\n  x;'); await type('\na;');
@@ -599,7 +616,7 @@ const PARTS = {
     ok('what was typed just before a reload is kept', await value() === '// my last words', await value());
     // Your own input after a wrong answer: its result comes into view.
     await page.size(1440, 900, false); await page.load('#play-1-5'); await setCode(levelById('1-5').solution.replace('a + b', 'a - b')); await run(); await until(`/wrong|match/i.test(document.getElementById('output').textContent)`, 90000, 'a wrong answer');
-    await click('#own-toggle'); await js(`document.getElementById('own-in').value = '3 4'; true`); await click('#own-run'); await until(`/It printed/i.test(document.getElementById('own-out').textContent)`, 60000, 'own output'); await sleep(500);
+    await click('#own-toggle'); await js(`document.getElementById('own-in').value = '3 4'; true`); await sleep(500); await click('#own-run'); await until(`/It printed/i.test(document.getElementById('own-out').textContent)`, 60000, 'own output'); await sleep(500);
     ok('the result of your own input is in view', await js(`(() => { const a = document.getElementById('own-out').getBoundingClientRect(), b = document.querySelector('.card.output').getBoundingClientRect(); return a.bottom <= Math.min(innerHeight, b.bottom) + 2 && a.top >= b.top; })()`));
     // Today's set after a break in the middle.
     await page.load('#today'); await until(`!!document.querySelector('#d-main button')`, 15000, 'a drill');
@@ -618,9 +635,122 @@ const PARTS = {
     await click('#l-list'); await sleep(120); const second = (await kept('lab')).programs.find((p) => p.name === 'Program 2'); if (second) { await click(`[data-del="${second.id}"]`); await sleep(60); await click(`[data-del="${second.id}"]`); await sleep(150); } await click('#g-new'); await sleep(200);
     const names = (await kept('lab')).programs.map((p) => p.name);
     ok('no two programs with one name', new Set(names).size === names.length, names.join(', '));
+    // What a screen reader says while a panel is open stands inside the panel.
+    await click('#l-list'); await sleep(150); const one = (await kept('lab')).programs[0]; await click(`[data-del="${one.id}"]`); await sleep(150);
+    ok('news for a screen reader comes from inside an open panel', /Press again to delete/.test(await text('.sheet>.sr-only')) && !/Press again/.test(await text('#say')), `${await text('.sheet>.sr-only')} | ${await text('#say')}`); await page.key('Escape'); await sleep(200);
+    // Safari allows 100 changes of the history in 10 seconds, then every one throws.
+    await js(`(() => { window.__put = history.replaceState; history.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; return true; })()`); await go('#practice', `location.hash === '#practice'`); await sleep(500); ok('the next screen comes also when the history is full', await js(`!!document.querySelector('.practice')`)); await js('history.replaceState = window.__put; true');
+    // Sounds of an earlier visit: the first press wakes them, not the first sound, which often comes too late for that.
+    await page.seed({ ...progress(1), 'cppquest.prefs.v1': { v: 1, sound: true } }); await page.load('#home'); await js(`(() => { const Real = window.AudioContext; window.__ctx = []; window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__ctx.push(this); } }; return true; })()`); await press(5, 400); await sleep(300);
+    ok('a press wakes the sound', await js(`window.__ctx.map((c) => c.state).join()`) === 'running', await js(`window.__ctx.map((c) => c.state).join() || 'none'`));
     // A message on a phone does not lie over Run.
     await page.size(390, 844, true); await page.seed(progress(2)); await page.load('#play-2-2'); await js(`${area}.focus(); true`); await sleep(200); await js(`import('./src/util.js').then((u) => { u.toast('This is in your editor now. Tap Run to see it work, or change it first.'); return true; })`); await sleep(200);
     ok('a message leaves Run free', await js(`(() => { const b = document.getElementById('run').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2), t = document.getElementById('toast').getBoundingClientRect(); return !!e.closest('#run') && t.bottom <= b.top + 1; })()`));
+  },
+
+  // The editor on long programs, with pasted text and on a phone.
+  async editor() {
+    const value = () => js(`${area}.value`), say = (text) => page.send('Input.insertText', { text });
+    const lineAt = () => js(`document.activeElement === ${area} ? ${area}.value.slice(0, ${area}.selectionStart).split('\\n').length : 0`);
+    // A click on any line puts the caret there, also far below the first screenful.
+    await page.size(1440, 790, false); await page.seed(progress(9)); const missed = [];
+    for (const id of ['4-7', '7-4', '9-2', '9-8']) {
+      await page.load('#play-' + id, `?level=${id}`); await until(`!!${area}`, 9000, 'the editor'); const lines = await js(`document.querySelectorAll('.hl .line').length`);
+      for (const n of [3, lines >> 1, lines - 2]) {
+        const [x, y] = await js(`(() => { const l = document.querySelectorAll('.gutter span')[${n - 1}], w = document.querySelector('.code-wrap'), b = w.getBoundingClientRect(); w.scrollTop = 0; if (l.getBoundingClientRect().bottom > b.bottom) w.scrollTop = l.getBoundingClientRect().top - b.top - b.height / 2; const c = l.getBoundingClientRect(); return [c.right + 30, c.top + c.height / 2]; })()`);
+        await press(x, y); if (await lineAt() !== n) missed.push(`${id} line ${n} of ${lines}`); await js('document.activeElement.blur(); true');
+      }
+    }
+    ok('a click reaches every line of a long program', !missed.length, missed.join(', '));
+    // Many lines at once: one paint, and undo in one step.
+    const start = await value(); await js(`(() => { window.__paints = 0; new MutationObserver((l) => { window.__paints += l.filter((m) => m.addedNodes.length).length; }).observe(document.querySelector('.hl'), { childList: true }); return true; })()`);
+    await setCode('int x;'); await sleep(60); await js('window.__paints = 0; true'); await click('#reset'); await sleep(700); await click('#reset'); await sleep(150);
+    ok('Reset of a long level paints it once or twice, not once for every line', await value() === start && await js('window.__paints') <= 3, await js('window.__paints'));
+    // Text from a chat or a web page. Its curly quotes are changed on the way in, so undo still knows what to take back.
+    await page.load('#play-1-4'); const before = 'int main() {\n  |\n}'; await put(before); await say('cout << \u201CHi\u201D << \u2018a\u2019;\u00A0// ok');
+    ok('curly quotes and special spaces come in as plain ones', await caret() === `int main() {\n  cout << "Hi" << 'a'; // ok|\n}`, json(await caret()));
+    for (let i = 0; i < 2; i++) { await js(`document.execCommand('undo'); true`); await sleep(80); }
+    ok('undo takes them back and mixes nothing', await value() === before.replace('|', ''), json(await value()));
+    await put('|'); await say('\u201C'); await say('Hi'); await say('\u201D'); ok('a curly quote is a quote like any other: it brings its partner', await caret() === '"Hi"|', await caret());
+    await put('|'); await page.compose('don\u2019t \u201Cyes\u201D'); const composed = await caret(); for (let i = 0; i < 4; i++) { await js(`document.execCommand('undo'); true`); await sleep(60); }
+    ok('composed text comes in once, with plain quotes, and undo takes it back', composed === `don't "yes"|` && await value() === '', `${composed} ${await value()}`);
+    await put('|y'); await page.compose('\u201C'); ok('one composed quote stays one quote', await caret() === '"|y', await caret());
+    await put('int |'); await say('. '); ok('two spaces do not become a full stop', /^int {1,3}\|$/.test(await caret()), json(await caret()));
+    await put('// に|'); await js(`${area}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true })); true`); ok('the Enter that accepts composed text adds no line', await caret() === '// に|', json(await caret()));
+    // Boxes around brackets: measured, so tabs and wide letters in front do not push them away.
+    await put('\t\tf(中|);'); await sleep(80); const off = await js(`(() => { const l = document.querySelector('.hl .line'), w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT), at = []; for (let t; (t = w.nextNode());) for (const [i, ch] of [...t.data].entries()) if (ch === '(' || ch === ')') { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); at.push(r.getBoundingClientRect().left); } const m = [...document.querySelectorAll('.marks i')].map((x) => x.getBoundingClientRect().left).sort((a, b) => a - b); return m.length === 2 && at.length === 2 ? Math.max(...m.map((x, i) => Math.abs(x - at[i]))) : m.length + ' boxes'; })()`);
+    ok('the boxes around a pair are right behind tabs and wide letters', off < 1, off);
+    // The line of the caret is lit again when the editor gets the focus back.
+    await put('a;\nb;\nc|;'); await js(`${area}.blur(); true`); await sleep(60); await js(`${area}.focus(); true`); await sleep(120); ok('back in the editor the line of the caret is lit', await text('.gutter .cur') === '3', await text('.gutter .cur'));
+    // The symbol keys of a phone.
+    await page.size(390, 664, true); await page.load('#play-1-4', '?phone=1'); await until(`!!${area}`, 9000, 'the editor'); await put(`|// ${'long '.repeat(20)}`); await sleep(100);
+    const caretX = () => js(`(() => { const w = document.querySelector('.code-wrap'), g = document.querySelector('.gutter').offsetWidth; return Math.round(g + ${area}.selectionStart * 7.8 - w.scrollLeft); })()`), room = await js(`document.querySelector('.code-wrap').clientWidth`);
+    await press(...await js(`(() => { const l = document.querySelector('.hl .line'); document.querySelector('.code-wrap').scrollLeft = 0; l.scrollIntoView({ block: 'center', inline: 'nearest' }); const b = l.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; })()`)); // after a tap the view stays where it is, until a key moves the caret
+    for (let i = 0; i < 70; i++) await js(`document.querySelector('#keys [data-act="right"]').click(); true`); await sleep(120); const x = await caretX(); ok('the arrow keys of the row take the view along', x > 30 && x < room, `${x} of ${room}`);
+    const edge = await js(`(() => { const b = document.querySelector('#keys button').getBoundingClientRect(); return [b.left - 4, b.top + b.height / 2]; })()`); await press(...edge); await sleep(200); ok('a tap beside the first key keeps the keyboard', await js(`document.activeElement === ${area} && !document.getElementById('keys').hidden`));
+    await js(`document.querySelector('.keyrow').scrollLeft = 0; true`); const semi = await js(`(() => { const b = document.querySelector('#keys button').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`); await put('x|'); await press(...semi); ok('and a tap on it types', await caret() === 'x;|', await caret());
+    // An iPad with a trackpad: the press itself takes the focus from the editor, and it may last long. Run stays under it.
+    await put('x|'); const [rx, ry] = await js(`(() => { window.__ran = false; window.addEventListener('click', (e) => { if (e.target.closest('#run')) { window.__ran = true; e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true, once: true }); const b = document.getElementById('run').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) { await page.send('Input.dispatchMouseEvent', { type, x: rx, y: ry, button: 'left', clickCount: 1 }); await sleep(350); } ok('a slow press on Run counts, and then the symbol keys leave', await js(`window.__ran && document.getElementById('keys').hidden`), await js(`window.__ran + ' ' + document.getElementById('keys').hidden`));
+    // The room above the keyboard as iOS 27 tells it: right at first, a moment later as if its own bar were not there.
+    await js(`(() => { const vv = Object.assign(new EventTarget(), { height: 664, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 }); window.__vv = vv; Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true }); Object.defineProperty(navigator, 'userAgent', { get: () => 'iPhone', configurable: true }); return true; })()`);
+    await go('#home'); await go('#play-1-4', `location.hash === '#play-1-4' && !!${area}`); await js(`${area}.focus(); true`); const room27 = async (h) => { await js(`(() => { window.__vv.height = ${h}; return import('./src/editor.js').then(() => { ${area}.blur(); ${area}.focus(); return true; }); })()`); await sleep(200); return js(`Math.round(innerHeight - document.getElementById('keys').getBoundingClientRect().bottom)`); };
+    const up = await room27(340), later = await room27(440), down = await room27(664), again = await room27(440); ok('the symbol keys stay above the bar that iOS 27 forgets', up === later && up > 300 && down < 20 && again < up, [up, later, down, again].join(' '));
+    await sleep(3100); const emoji = await room27(380), letters = await room27(440); ok('and come back down after a taller keyboard', emoji > again && letters === again, [again, emoji, letters].join(' '));
+    // An iPad held sideways: the symbol keys lie neither on Run nor on the line that was tapped, with a keyboard of its own and with one on the screen.
+    await page.size(1180, 820, true); await page.load('#home', '?ipad=1'); await js(`(() => { const vv = Object.assign(new EventTarget(), { height: 820, width: 1180, offsetTop: 0, offsetLeft: 0, scale: 1 }); window.__vv = vv; Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true }); return true; })()`);
+    await go('#play-1-4', `location.hash === '#play-1-4' && !!${area}`); await js(`(() => { const t = ${area}; t.value = ${json(Array.from({ length: 60 }, (_, i) => `int a${i};`).join('\n'))}; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.code-wrap').scrollTop = 0; return true; })()`); await sleep(150);
+    const seenAll = () => js(`(() => { const free = (id) => { const b = document.getElementById(id).getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), k = document.getElementById('keys').getBoundingClientRect(); return !!e && !!e.closest('#' + id) && b.bottom <= k.top; }, l = document.querySelector('.hl .cur').getBoundingClientRect(), p = document.querySelector('.code-wrap').getBoundingClientRect(), k = document.getElementById('keys').getBoundingClientRect(); return [free('run'), free('hint'), l.bottom <= Math.min(p.bottom, k.top) + 1 && l.top >= p.top - 1].join(' '); })()`);
+    const [tx, ty] = await js(`(() => { const p = document.querySelector('.code-wrap').getBoundingClientRect(); return [p.left + 160, p.bottom - 18]; })()`), hold = (type) => page.send('Input.dispatchMouseEvent', { type, x: tx, y: ty, button: 'left', clickCount: 1 });
+    await hold('mousePressed'); await sleep(300); const under = await js(`[window.scrollY, document.querySelector('.code-wrap').scrollTop].join()`); await hold('mouseReleased'); await sleep(250); const own = await seenAll();
+    ok('nothing moves under a long press', under === '0,0', under); await js(`window.__vv.height = 420; window.__vv.dispatchEvent(new Event('resize')); true`); await sleep(300); const glass = await seenAll();
+    ok('on an iPad the symbol keys leave Run, Hint and the tapped line free', own === 'true true true' && glass === 'true true true', `${own} | ${glass}`);
+  },
+
+  async trouble() {
+    const output = () => js(`(document.getElementById('output') || {}).innerText || location.hash`);
+    const level = async (id) => { await go('#home'); await go('#play-' + id, `location.hash === '#play-${id}' && !!${area}`); };
+    await page.size(390, 664, true); await page.seed(progress(1));
+    // A file that gets lost while the page starts: the page says so, asks for it again and starts by itself. (First, because later the file is in the cache.)
+    page.lost = 'src/sound.js'; await page.send('Page.navigate', { url: `${page.base}index.html?lost=1` }); 
+    ok('a lost file: the page says that it has not started', await until(`(() => { const p = document.getElementById('start'); return !!p && !p.hidden && !document.querySelector('#app > section'); })()`, 11000, 'the sentence').catch(() => false)); page.lost = '';
+    await until(`!!document.querySelector('#app > section')`, 12000, 'the start').catch(() => {}); await sleep(200); ok('and starts by itself when the file comes', await js(`!!document.querySelector('#app > section') && !document.getElementById('start')`)); page.errors.length = 0;
+    page.lost = 'app.css'; await page.send('Page.navigate', { url: `${page.base}index.html?lost=2` }); await until(`!!document.querySelector('#app > section')`, 9000, 'the start').catch(() => {}); page.lost = ''; const look = `getComputedStyle(document.documentElement).getPropertyValue('--ink') !== ''`, bare = !await js(look);
+    ok('a lost style file comes back by itself', bare && await until(look, 9000, 'the look').catch(() => false)); page.errors.length = 0;
+    // A blocker that holds back a script but lets a question for it pass: the page must not start over again and again. (On
+    // another address, where nothing is in the cache.)
+    page.lost = (f, req) => f === 'src/round.js' && /^(script|modulepreload)$/.test(req.headers['sec-fetch-dest'] || ''); page.seen.length = 0; await page.send('Page.navigate', { url: `${page.base.replace('127.0.0.1', 'localhost')}index.html` }); await sleep(9000); const loads = page.seen.filter((f) => f === 'index.html').length;
+    ok('a blocked file: a few tries, and the sentence stays', loads >= 2 && loads <= 4 && await js(`(() => { const p = document.getElementById('start'); return !!p && !p.hidden; })()`), `${loads} loads`); page.lost = ''; page.errors.length = 0;
+    await page.load('#home', '?again=1');
+    // Programs that never end stop by themselves, and the compiler goes on. (Safari can not stop them from outside.)
+    await js(`(() => { const W = window.Worker; window.__workers = 0; window.Worker = class extends W { constructor(...a) { super(...a); window.__workers++; } }; return true; })()`);
+    await level('1-7'); const HEAD = '#include <iostream>\n#include <functional>\nusing namespace std;\n\n';
+    for (const [name, code] of [['a loop without an end', 'int main() {\n  int n = 0;\n  while (n != 1) cin >> n;\n  return 0;\n}\n'], ['recursion that takes for ever', 'long long f(int n) {\n  return n < 2 ? n : f(n - 1) + f(n - 2);\n}\n\nint main() {\n  int n;\n  cin >> n;\n  cout << f(n + 60);\n}\n']]) { await setCode(HEAD + code); await run(); const t = await verdict(60000); ok(`${name} is called that`, /Ran too long/.test(t) && /within 5 seconds/.test(t), t); }
+    await setCode(levelById('1-7').solution); const t0 = Date.now(); await run(); const last = await verdict(60000);
+    ok('the same compiler builds the next program at once', last.startsWith('CLEAR') && await js('window.__workers') === 1 && Date.now() - t0 < 5000, `${last} ${await js('window.__workers')} ${Date.now() - t0} ms`);
+    // A copy of the compiler that got damaged in the browser's store is fetched again.
+    const hurt = await js(`caches.open('cppquest-engine-0.3.0').then(async (c) => { let n = 0; for (const key of await c.keys()) if (/clang\\.wasm\\.gz$|sysroot/.test(key.url)) { const b = new Uint8Array(await (await c.match(key)).arrayBuffer()); b[b.length >> 1] ^= 255; await c.put(key, new Response(b)); n++; } return n; })`);
+    await page.load('#home', '?hurt=1'); page.seen.length = 0; await level('1-7'); await setCode(levelById('1-7').solution); await run(); const mended = await verdict(60000), fetched = page.seen.filter((f) => /clang\/bin/.test(f));
+    ok('a damaged copy of the compiler is fetched again', hurt === 2 && mended.startsWith('CLEAR') && fetched.length === 2, `${hurt} ${mended} ${fetched.join(' ')}`);
+    // The browser keeps nothing: the player hears about it.
+    await level('1-6'); await js(`(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('no', 'QuotaExceededError'); }; return true; })()`); await setCode(levelById('1-6').solution); await run(); await verdict(60000); await sleep(150);
+    ok('progress that is not kept is said', /does not keep your progress/.test(await text('#toast')) && await js(`!document.getElementById('toast').hidden`), await text('#toast')); await js('Storage.prototype.setItem = window.__set; true');
+    // What a browser lacks is said in words, and before anything is downloaded.
+    for (const [name, missing, want] of [['Lockdown Mode', 'WebAssembly', /WebAssembly is switched off/], ['an old browser', 'DecompressionStream', /too old for the compiler.*iOS 16\.4/s]]) {
+      await page.load('#home', `?without=${missing}`); page.seen.length = 0; await js(`window.${missing} = undefined; true`); await level('1-5'); await setCode(levelById('1-5').solution); await run(); await verdict(20000);
+      ok(`${name}: the reason is said, and nothing is downloaded`, want.test(await output()) && !page.seen.some((f) => /clang\/bin/.test(f)), `${await output()} ${page.seen.filter((f) => /clang\/bin/.test(f)).join(' ')}`);
+    }
+    // A lost line, in the words of each browser.
+    await page.load('#home', '?words=1'); await level('1-5'); await js(`import('./src/engine.js').then((e) => { e.Engine.run = async () => ({ failed: true, error: window.__say }); return true; })`); const odd = [];
+    for (const words of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.', 'The download of bin/lld.wasm.gz stopped for 30 seconds.', 'No good copy of bin/clang.wasm.gz was found, so it was not used.']) { await js(`window.__say = ${json(words)}; true`); await run(); await sleep(250); if (!/could not be downloaded.*Check the connection/s.test(await output())) odd.push(words); }
+    ok('a lost line is called that in every browser', !odd.length, odd.join(' | '));
+    await page.load('#home', '?without=workers'); await js(`window.Worker = function () { throw new DOMException('not allowed', 'SecurityError'); }; true`); await level('1-5'); await run(); await verdict(20000); ok('a compiler that can not start gives Run back', /could not run/.test(await output()) && await js(`document.getElementById('run').getAttribute('aria-disabled') !== 'true'`), await output());
+    // Another app in front during the first download: the phone freezes the page and the download breaks off. It starts again by itself.
+    await page.load('#home', '?away=1'); await js(`(() => { const W = window.Worker; window.__workers = 0; window.__away = false; Object.defineProperty(document, 'hidden', { get: () => window.__away, configurable: true }); window.Worker = function (...a) { if (++window.__workers > 1) return new W(...a); setTimeout(() => this.onmessage({ data: { type: 'fatal', message: 'The download stopped for 30 seconds.' } }), 2600); this.postMessage = this.terminate = () => {}; }; return true; })()`);
+    await level('1-5'); const away = (on) => js(`window.__away = ${on}; document.dispatchEvent(new Event('visibilitychange')); true`); await sleep(700); await away(true); await sleep(2600); await away(false); const went = await until(`window.__cq.Engine.state === 'ready'`, 60000, 'the compiler').catch(() => false);
+    ok('a download that broke off in the background goes on by itself', went && await js('window.__workers') === 2 && !/Compiler problem/.test(await output()), await output());
+    // Sharing that is refused: the next press copies.
+    await page.load('#clear-1-8'); await js(`Object.defineProperty(navigator, 'share', { value: async () => { throw new DOMException('no', 'NotAllowedError'); }, configurable: true }); true`); if (await js(`!!document.getElementById('share')`)) { await click('#share'); await sleep(200); const first = await text('#toast'); await click('#share'); await sleep(250); ok('after a refused share the next press copies', /Press again to copy/.test(first) && !/Press again/.test(await text('#toast')), `${first} | ${await text('#toast')}`); } else ok('the share button is there', false);
   },
 
   async rules() {
@@ -708,7 +838,7 @@ try {
   const m = part.match(/^levels-(\d)-(\d)$/);
   if (m) await PARTS.levels(+m[1], +m[2]);
   else if (PARTS[part] && part !== 'levels') await PARTS[part]();
-  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again or rules'); process.exitCode = 2; }
+  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again, rules, editor or trouble'); process.exitCode = 2; }
   ok('no errors in the page', page.errors.length === 0, page.errors.slice(0, 4).join(' || '));
 } catch (e) { ok('the test ran to its end', false, e.message); await page.shot('stopped').catch(() => {}); if (page.errors.length) console.log('page errors: ' + page.errors.slice(0, 4).join('\n')); }
 await page.close();

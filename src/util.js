@@ -22,8 +22,9 @@ export const forgets = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome
 export const keepText = () => `This browser deletes your progress if you use it for 7 days without opening the game. To keep it, add the game to your ${onIOS() ? 'Home Screen (Share, Add to Home Screen)' : 'Dock (File, Add to Dock)'} and copy your progress over once.`;
 export const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width: 999px)').matches);
 
-// Screen reader announcements go through one quiet live region, so only meaningful moments are read out.
-export function say(text) { const el = $('say'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = text; }, 60); }
+// Screen reader announcements go through one quiet live region, so only meaningful moments are read out. An open panel has one
+// of its own: Safari reads nothing out from behind a panel.
+export function say(text) { const el = document.querySelector('.sheet>.sr-only') || $('say'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = text; }, 60); }
 let toastTimer = 0;
 export function toast(text, quiet) { // quiet: the same news is read out in other words already
   const el = $('toast');

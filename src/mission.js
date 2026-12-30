@@ -270,9 +270,11 @@ export function renderPlay(item) {
   onLeave(() => clearTimeout(prefetch));
 }
 
-// The compiler itself failed: no connection, no room on this device, or code it cannot take in.
+// The compiler itself failed: a browser without what it needs, no connection, no room on this device, or code it cannot take in.
 function engineWords(error) {
-  const [msg, sub] = /download|connection|HTTP|network|fetch|Load failed/i.test(error || '') ? ['The compiler could not be downloaded.', 'Check the connection, then tap Run to try again.']
+  const [msg, sub] = /^WebAssembly is switched off/.test(error || '') ? ['The compiler cannot run here, because WebAssembly is switched off.', 'Lockdown Mode on an iPhone or Mac does that. From iOS 18.4 on you can switch it off for this website only: open the page menu beside the address, then Website Settings, and load the page again. The compiler is slow there, but it works.']
+    : /^This browser is too old/.test(error || '') ? ['This browser is too old for the compiler.', 'On an iPhone or iPad it needs iOS 16.4 or newer, on a Mac Safari 16.4 or newer. The lessons and the quick drills work here too.']
+    : /download|connection|\bHTTP \d|network|Failed to fetch|Load failed|No good copy/i.test(error || '') ? ['The compiler could not be downloaded.', 'Check the connection, then tap Run to try again.']
     : /call stack|recursion/i.test(error || '') ? ['The compiler ran out of room on this code.', 'A very long line can do that. Split it into several shorter ones, then tap Run again.']
       : ['The compiler could not run on this device.', 'Tap Run to try again, or reload the page. If it keeps happening, this device may not have enough memory for the compiler.'];
   return `<p class="msg">${msg}</p><p class="sub">${esc(error || '')}</p><p class="sub">${sub}</p>`;
@@ -432,9 +434,9 @@ export function award(item, printed = '') {
   store.lastClear = { id: item.id, stars, hints: att.hints, shown: !!att.shown, lost: att.lost, printed: printed.trimEnd().slice(0, 2000), coins: first ? reward.coins : 0, xp: first ? reward.xp : 0, first };
   delete (isLevel ? store.attempts : practice.attempts)[item.id];
   // Saving adds up coins and XP again from every clear, so a first clear adds its reward exactly once.
-  savePractice(item.id);
-  save(item.id);
+  const kept = [savePractice(item.id), save(item.id)].every(Boolean);
   markDay();
+  if (!kept) toast('This browser does not keep your progress: it is gone when you close the page. Allow cookies for this site, or copy your progress in Profile.');
 }
 
 // The line of the lesson's example that shows the new skill: one that holds the tile's word, or else the first line of code.
@@ -488,9 +490,14 @@ export function renderClear(item, next) {
   $('watch-model').addEventListener('click', () => openWatch({ code: item.solution, given: givenIn(item), harness: item.harness || '', input: testInput(item.tests[0]), title: 'Model answer' }));
   $('copy-model').addEventListener('click', async () => toast((await copyText(item.solution.trim() + '\n')) ? 'Copied.' : 'Copying is not allowed here. Select the text instead.'));
   if (last.first && !last.sung) { play(worldDone ? 'world' : 'clear'); store.lastClear.sung = true; }
+  let refused = false;
   if ($('share')) $('share').addEventListener('click', async () => {
     const url = 'https://jeremysubiakto.github.io/cpp-quest/', text2 = `I finished World ${w.n} of C++ Quest: ${w.name}.`;
-    if (navigator.share && !framed()) { try { await navigator.share({ title: 'C++ Quest', text: text2, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; /* closed without sharing */ } }
+    if (navigator.share && !framed() && !refused) {
+      // Safari copies only inside a press, and after a refusal this one is over: so the next press copies.
+      try { await navigator.share({ title: 'C++ Quest', text: text2, url }); } catch (e) { if (e && e.name !== 'AbortError') { refused = true; toast('Sharing did not work here. Press again to copy the text.'); } }
+      return;
+    }
     toast((await copyText(`${text2} ${url}`)) ? 'Copied. Paste it where you like.' : 'Copying is not allowed here.');
   });
   if ($('lab-game')) $('lab-game').addEventListener('click', () => { addProgram('Sunset Lanes, my version', game); location.hash = '#lab'; });

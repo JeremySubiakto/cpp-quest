@@ -28,6 +28,31 @@
     }
   })();
 </script>
+<script>
+  /* Files of the game that got lost on the way are asked for until they come. For a script the page then starts over, at
+     most four times: loading it again is not enough, because Safari remembers a preload that failed. In a browser that is too
+     old for the game the player reads the sentence below. */
+  (function () {
+    var lost = [], rounds = 0, tries = (history.state && history.state.lost) || 0;
+    function started() { return !!document.querySelector('#app > section'); }
+    function tell() { var p = document.getElementById('start'); if (p) p.hidden = started(); }
+    function ask() {
+      Promise.all(lost.map(function (url) { return fetch(url, { cache: 'reload' }).then(function (r) { if (!r.ok) throw 0; }); })).then(function () {
+        if (started() || tries > 3) return;
+        try { history.replaceState({ lost: tries + 1 }, ''); location.reload(); } catch (e) { /* not allowed in some frames */ }
+      }, function () { rounds++; setTimeout(ask, Math.min(30000, rounds * 2000)); });
+    }
+    addEventListener('error', function (e) {
+      var t = e.target, url = t && (t.href || t.src), script = url && (t.rel === 'modulepreload' || t.type === 'module');
+      if (script || !url) setTimeout(tell, 1500);
+      if (url && /app\.css/.test(url)) setTimeout(function () { t.href = 'app.css?' + Date.now(); }, 3000);
+      if (!script) return;
+      if (!lost.length) setTimeout(ask, 300 + tries * 4000);
+      lost.push(url);
+    }, true);
+    setTimeout(tell, 12000);
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media='all'">
@@ -105,6 +130,7 @@
   </defs>
 </svg>
 <div id="app"></div>
+<p id="start" style="padding:24px;max-width:34em" hidden>C++ Quest has not started yet. Check the connection. If it does not go on by itself, load the page again. On an iPhone or iPad it needs iOS 16.4 or newer.</p>
 <div id="keys" class="keys" hidden></div>
 <div id="toast" class="toast" aria-hidden="true" hidden></div>
 <p id="say" class="sr-only" role="status"></p>

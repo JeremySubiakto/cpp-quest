@@ -7,6 +7,8 @@
  *   2. A sign when the learner's program starts, so the time limit counts the program and not the build.
  *   3. A stop after 4 MB of output: a program that never stops printing could use up a phone's memory.
  *   4. What a program printed before it crashed. The package drops that text.
+ *
+ * Two files come first: engine/limit.js ends programs that never end, engine/lean.js keeps the memory small.
  */
 (function (root) {
   'use strict';
@@ -25,7 +27,9 @@
   }
   let copying = false;
   let broken = ''; // why the compiler itself crashed during the last build
+  let ending = 0;  // the exit code of a tool that did not end normally
   let onStart = null;
+  let limitMs = Infinity;
 
   const why = (e) => String((e && e.message) || e);
   const bytesOf = (text) => new TextEncoder().encode(text);
@@ -36,19 +40,15 @@
     let memory = null;
     let mine = null;
     const tool = !!(wasi && imports.env); // clang or lld, not a learner's program
-    if (wasi && imports.env && copying && typeof wasi.args_get === 'function') {
+    // Once clang has failed, the linker would take the program of the build before, and the package would start it and
+    // remember it as the answer for this text. So the linker does not start then.
+    if (tool && broken) throw new Error(broken);
+    let lean = null;
+    if (tool && typeof wasi.args_get === 'function') {
       // The compiler accepts one action per run and the package always asks for an object file. While a copy is being
       // made, that one word in its argument list is swapped.
-      mine = {
-        ...wasi,
-        args_get(argv, buffer) {
-          const ret = wasi.args_get(argv, buffer);
-          const all = new Uint8Array(memory.buffer);
-          const end = Math.min(all.length - FROM.length, buffer + 16384);
-          for (let i = buffer; i < end; i++) { let k = 0; while (k < FROM.length && all[i + k] === FROM[k]) k++; if (k === FROM.length) { all.set(TO, i); break; } }
-          return ret;
-        },
-      };
+      lean = root.cppLean.tool(wasi, () => memory, copying ? [[FROM, TO]] : []);
+      mine = lean.calls;
     } else if (wasi && !imports.env && typeof wasi.fd_write === 'function') {
       // Only the learner's program is instantiated without env imports (clang and lld get env and wasi, memfs only env).
       let view = null, all = null; // made again only when the program's memory has grown
@@ -70,15 +70,20 @@
           return 0;
         },
       };
+      mine = root.cppLimit.begin(mod, mine, limitMs);
       if (onStart) onStart();
     }
-    const result = await instantiate(mod, mine ? { ...imports, wasi_unstable: mine, wasi_snapshot_preview1: mine } : imports).catch((e) => { if (tool) broken = why(e); throw e; });
+    // Started directly: Safari was once seen not to answer the promise of instantiate() at all, and the build hung.
+    const use = mine ? { ...imports, wasi_unstable: mine, wasi_snapshot_preview1: mine } : imports;
+    let result;
+    try { result = mod instanceof WebAssembly.Module ? new WebAssembly.Instance(mod, use) : await instantiate(mod, use); } catch (e) { if (tool) broken = why(e); throw e; }
     const instance = result.instance || result;
     memory = instance.exports.memory;
+    if (!wasi && imports && imports.env) root.cppLean.disk(memory);
     if (tool && typeof instance.exports._start === 'function') {
-      // When clang crashes or gets no memory, the package goes on with the files of the build before and runs the old
-      // program. A normal end throws an exit code; anything else is remembered here, and the result is thrown away.
-      const watched = { exports: { ...instance.exports, _start() { try { return instance.exports._start(); } catch (e) { if (!e || typeof e.code !== 'number') broken = why(e); throw e; } } } };
+      // A normal end throws exit code 0 or 1. Anything else is a crash, or no memory: it is remembered here, and what the
+      // package makes of it is thrown away.
+      const watched = { exports: { ...instance.exports, _start() { try { return instance.exports._start(); } catch (e) { if (!e || typeof e.code !== 'number' || e.code > 1) { broken = why(e); ending = (e && e.code) || 0; } throw e; } finally { if (lean) lean.done(); } } } };
       return result.instance ? { module: result.module, instance: watched } : watched;
     }
     if (mine && memory) guardZero(memory);
@@ -108,9 +113,12 @@
   }
 
   function create(compiler) {
+    root.cppLean.ready();
     const copies = new Map(); // flags and head -> file name, oldest first
     const failed = new Set();
     let slot = 0;
+    // clang writes to a file with another name first and then gives it the right one. The package would keep both.
+    const DIRECT = '-fno-temp-file';
     const keyOf = (head, args) => args.join(' ') + '\u0000' + head;
     async function makeCopy(head, args) {
       const key = keyOf(head, args);
@@ -118,11 +126,14 @@
       const name = `head${slot++ % SLOTS}`;
       for (const [k, file] of copies) if (file === name + '.o') copies.delete(k);
       copying = true;
+      broken = '';
+      ending = 0;
       let result = null;
-      try { result = await compiler.run(head, '', { fileName: name + '.hpp', compileArgs: args }); } catch (e) { result = null; } finally { copying = false; }
+      try { result = await compiler.run(head, '', { fileName: name + '.hpp', compileArgs: [DIRECT, ...args] }); } catch (e) { result = null; } finally { copying = false; }
       // The package then tries to link the copy, and the linker says it does not know this kind of file. That exact
       // complaint means the copy was written.
-      if (result && result.errors && result.errors.some((e) => new RegExp(`unknown file type: ${name}\\.o`).test(e))) copies.set(key, name + '.o');
+      if (!broken && result && result.errors && result.errors.some((e) => new RegExp(`unknown file type: ${name}\\.o`).test(e))) copies.set(key, name + '.o');
+      else if (root.cppLean.tight(ending)) await makeCopy(head, args);
       else failed.add(key);
     }
     return {
@@ -130,19 +141,25 @@
       hasCopy: (head, args) => copies.has(keyOf(head, args)),
       warm: makeCopy,
       // Returns { stdout, stderr, output, exitCode, errors, compileMs, runMs }. `started` is called when the program begins.
-      async run(code, input, args, started, head = headOf(code)) {
+      // After `limit` ms the program ends itself, and the result is { timedOut, ended }.
+      async run(code, input, args, started, head = headOf(code), limit = Infinity) {
+        limitMs = limit;
         const file = head && code.startsWith(head.replace(/\n$/, '')) ? copies.get(keyOf(head, args)) : null;
         const run = async (all) => {
           used = 0;
           parts = [];
           broken = '';
+          ending = 0;
           onStart = started || null;
           try {
-            const result = await compiler.run(code, input || '', { compileArgs: all });
+            const result = await compiler.run(code, input || '', { compileArgs: [DIRECT, ...all] });
+            if (root.cppLean.tight(ending)) return await run(all);
             if (broken) return { errors: [`The compiler stopped: ${broken}`], exitCode: null, engineDied: true };
             return result.errors && result.errors.length ? result : { ...result, stdout: textOf(1), stderr: textOf(2), output: textOf(0) };
           } catch (err) {
+            if (root.cppLean.tight(ending)) return await run(all);
             if (broken) return { errors: [`The compiler stopped: ${broken}`], exitCode: null, engineDied: true };
+            if (root.cppLimit.ended(err)) return { timedOut: true, ended: true, phase: 'run' };
             // Only the built program can throw here: a WebAssembly crash. Build failures come back as a normal result.
             return { errors: [String(err && err.message ? err.message : err)], exitCode: null, stdout: textOf(1), stderr: textOf(2), output: textOf(0) };
           } finally { onStart = null; }

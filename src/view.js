@@ -42,7 +42,7 @@ export function openDialog(label, cls, html, onClose) {
   const before = document.activeElement;
   const el = document.createElement('div');
   el.className = 'veil ' + (cls || '');
-  el.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
+  el.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}<p class="sr-only" role="status"></p></div>`;
   document.body.appendChild(el);
   appeared();
   document.body.classList.add('has-dialog');
