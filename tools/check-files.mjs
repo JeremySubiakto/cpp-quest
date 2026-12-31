@@ -25,20 +25,33 @@ if ((html.match(block) || [''])[0].trim() !== wantLinks) problems.push('index.ht
 
 // The offline list.
 let sw = read('sw.js');
-const list = vm.runInNewContext(sw.slice(sw.indexOf('const FILES = ['), sw.indexOf('];', sw.indexOf('const FILES = [')) + 2) + '; FILES');
-for (const f of [...js('src'), ...js('content'), ...js('engine'), 'app.css']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
+const pictures = [...['story', 'story/faces', 'story/scenes', 'story/near'].flatMap((d) => (existsSync(join(root, d)) ? readdirSync(join(root, d)).filter((f) => f.endsWith('.webp')).map((f) => `${d}/${f}`) : []))].sort();
+const printOfPicture = (f) => createHash('sha256').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
+if (process.argv.includes('--write')) { sw = sw.replace(/PICTURES = \{[^}]*\}/, `PICTURES = {\n${pictures.map((f) => `  '${f}': '${printOfPicture(f)}',\n`).join('')}}`); writeFileSync(join(root, 'sw.js'), sw); }
+const [list, prints] = vm.runInNewContext(sw.slice(sw.indexOf('const PICTURES = {'), sw.indexOf('];', sw.indexOf('const FILES = [')) + 2) + '; [[...FILES, ...Object.keys(PICTURES)], PICTURES]');
+for (const f of pictures) if (prints[f] && prints[f] !== printOfPicture(f)) problems.push(`sw.js: the fingerprint of ${f} is out of date (run this with --write)`);
+for (const f of [...js('src'), ...js('content'), ...js('engine'), ...js('story'), ...pictures, 'app.css']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
 for (const f of list) if (f !== './' && !existsSync(join(root, f))) problems.push(`sw.js: ${f} does not exist`);
 
 if (!html.includes((sw.match(/FONT_CSS = '([^']+)'/) || [])[1])) problems.push('sw.js: FONT_CSS is not the font address in index.html');
 // Its version: a fingerprint of all these files together, which sw.js works out again before it keeps a copy.
-const hash = createHash('sha256');
-for (const f of list) if (f === './' || existsSync(join(root, f))) hash.update(readFileSync(join(root, f === './' ? 'index.html' : f)));
-const version = hash.digest('hex').slice(0, 12);
+const printOf = (names) => { const hash = createHash('sha256'); for (const f of names) if (f === './' || existsSync(join(root, f))) hash.update(readFileSync(join(root, f === './' ? 'index.html' : f))); return hash.digest('hex').slice(0, 12); };
+const version = printOf(list.filter((f) => !pictures.includes(f)));
 if (process.argv.includes('--write')) { sw = sw.replace(/VERSION = '[^']*'/, `VERSION = '${version}'`); writeFileSync(join(root, 'sw.js'), sw); }
 if (!sw.includes(`VERSION = '${version}'`)) problems.push('sw.js: the version is out of date (run this with --write)');
 
+// The width of a WebP picture, plain (VP8) or with more in it (VP8X).
+const widthOf = (b) => (b.toString('latin1', 12, 16) === 'VP8X' ? b.readUIntLE(24, 3) + 1 : b.readUInt16LE(26) & 0x3fff);
+// Every picture the story names is there, and none is too big for a phone.
+const { PEOPLE, PLACES } = await import('../content/story.js'), { SCENES } = await import('../content/story-scenes.js');
+for (const f of [...Object.keys(PEOPLE).map((p) => `story/faces/${p}.webp`), ...Object.values(SCENES).flatMap((s) => [`story/scenes/${s.pic}.webp`, ...(s.near ? [`story/near/${s.pic}.webp`] : [])]), ...Object.values(PLACES).map((s) => `story/scenes/${s.pic}.webp`), ...['off', 'on'].flatMap((n) => [`story/lanes-${n}.webp`, `story/lanes-${n}-800.webp`])]) {
+  if (!existsSync(join(root, f))) problems.push(`content/story.js: ${f} does not exist`);
+  else if (statSync(join(root, f)).size > (f.includes('/faces/') ? 40 : f.includes('/near/') ? 30 : 200) * 1024) problems.push(`${f}: ${Math.round(statSync(join(root, f)).size / 1024)} KB is too big`);
+  else if (f.includes('/scenes/') && widthOf(readFileSync(join(root, f))) !== 1280) problems.push(`${f}: ${widthOf(readFileSync(join(root, f)))} points wide, it must be 1280`);
+}
+
 // Emojis, hosts and sizes.
-const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', ...js('engine'), ...js('src'), ...js('content'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
+const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', ...js('engine'), ...js('src'), ...js('content'), ...js('story'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
 const HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'jeremysubiakto.github.io', 'www.w3.org', 'www.npmjs.com', '127.0.0.1', 'engine.local', 'x'];
 for (const f of files) {
   const s = read(f);

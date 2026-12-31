@@ -5,7 +5,7 @@ import { store, practice, isCleared, isUnlocked, isDone, learned, nextLevel, onO
 import * as engine from './engine.js';
 import { explain, TRAPS } from './explain.js';
 import { hideKeys } from './editor.js';
-import { clearView, closeDialog, focusTitle } from './view.js';
+import { clearView, closeDialog, dialogOpen, focusTitle } from './view.js';
 import { renderHome, renderWorld } from './home.js';
 import { renderPlay, renderClear } from './mission.js';
 import { renderPractice, renderTopic, renderDrills, renderRound, renderPhrases } from './practice.js';
@@ -13,15 +13,18 @@ import { renderLab } from './lab.js';
 import { renderProfile, applyPrefs } from './profile.js';
 import { loadBank } from './bank.js';
 import { roundFor } from './round.js';
+import { keepPictures, showDue, finishHome } from './story.js';
 
 let routed = false;
 let turn = 0;
 let here = null;
+let stale = false; // another tab changed something while a panel or a scene was open
 const tops = {}; // how far down each screen was, for Back
 async function problem(id) { try { return (await loadBank()).problemById.get(id) || null; } catch (e) { toast('The practice problems could not be loaded. Check the connection.'); return null; } }
 const lockedText = () => { const next = nextLevel(); return next ? `That level is locked for now. Next up: ${next.title} (World ${next.world.n}, level ${next.index + 1}).` : 'That level is locked for now.'; };
 
 async function route() {
+  stale = false;
   clearView();
   hideKeys();
   const mine = ++turn;
@@ -66,20 +69,30 @@ async function route() {
   // After the first screen, move focus to the new screen's heading so screen readers announce it.
   if (routed) focusTitle();
   routed = true;
+  if (!stepping) scenes();
 }
+const scenes = () => { if (!showDue(location.hash.slice(1), () => { popStars(); finishHome(); })) finishHome(); };
+// A scene after a boss lies over the stars, so they come up once more when it is gone.
+function popStars() { const el = document.querySelector('.stars.pop'); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
 
 applyPrefs();
-if (history.state && history.state.sheet) history.back(); // a reload closed the panel: its step goes too
+let stepping = !!(history.state && history.state.sheet); // a reload closed the panel: its step goes too
+if (stepping) history.back();
 window.addEventListener('hashchange', route);
-window.addEventListener('popstate', () => closeDialog(true));
+window.addEventListener('popstate', () => { closeDialog(true); if (stepping) { stepping = false; scenes(); } else if (stale) redraw(); });
 window.addEventListener('scroll', () => { if (here !== null && here === location.hash.slice(1)) tops[here] = window.scrollY; }, { passive: true });
 if ($('start')) $('start').remove(); // the sentence in index.html for a game that has not started
 // Another tab cleared something: draw the map or a list again, but never a page someone is typing in.
-onOtherTab(() => { if (!/^(?:play|solve|lab|today|more|drills|round)/.test(location.hash.slice(1))) route(); });
+// With a panel or a scene open it waits until that is closed.
+const redraw = () => { stale = dialogOpen(); if (!stale && !/^(?:play|solve|lab|today|more|drills|round)/.test(location.hash.slice(1))) route(); };
+onOtherTab(redraw);
 route();
 
 // Offline play on the public site: sw.js keeps a copy of the pages. The compiler keeps itself (engine/worker.js).
-if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here: the site works without it */ });
+if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) {
+  navigator.serviceWorker.addEventListener('controllerchange', keepPictures); // a new version has taken over
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(keepPictures).catch(() => { /* not allowed here: the site works without it */ });
+}
 
 // For automated checks only: lets a test runner see the store and the engine.
 window.__cq = { store, practice, WORLDS, LEVELS: [...byId.values()], explain, TRAPS, loadBank, ...engine };

@@ -2,14 +2,15 @@
 import { esc, ic, plural, cover, ring, dayKey } from './util.js';
 import { WORLDS, LEVELS, bossOf } from './worlds.js';
 import { store, practice, isCleared, isUnlocked, worldOpen, nextLevel, clearedIn, starsIn } from './store.js';
+import { lanesHTML, homeLine } from './story.js';
 import { show, topBar, tabBar, subBar, coinChip } from './view.js';
 
 const starIcons = (n) => [1, 2, 3].map((i) => ic('star', i <= n ? '' : 'off')).join('');
-const heroCard = ({ tag, eyebrow, title, h, meta, done, total, button }) => `<article class="card hero">
-    <div class="cover">${cover()}<span class="tag"><i></i>${tag}</span></div>
+const heroCard = ({ tag, eyebrow, title, h, meta, done, total, button, art = '', tale = '' }) => `<article class="card hero">
+    <div class="cover${art ? ' told' : ''}">${cover()}${art}<span class="tag"><i></i>${tag}</span></div>
     <div class="hbody">
       <p class="eyebrow">${eyebrow}</p>
-      <${h} class="title">${title}</${h}>
+      <${h} class="title">${title}</${h}>${tale}
       <span class="meta">${meta}</span>
       <div class="progress"><span class="pbar"><i style="width:${Math.round((done / total) * 100)}%"></i></span><span>${done}/${total}</span></div>
       ${button}
@@ -46,7 +47,7 @@ export function renderHome() {
     tag: `World ${cw.n} · ${esc(cw.name)}`,
     eyebrow: !next ? 'All worlds complete' : done ? 'Continue' : cw.n > 1 ? 'New world' : 'Start here',
     title: esc(target.title), h: 'h1', meta: `Level ${target.index + 1} of ${cw.levels.length} · ${esc(target.skill)}`,
-    done, total: cw.levels.length,
+    done, total: cw.levels.length, art: lanesHTML(), tale: homeLine(),
     button: `<a class="btn primary" href="#play-${target.id}">${ic('play')} ${next ? `Play level ${target.index + 1}` : 'Replay the boss'}</a>${drillLine()}`,
   })}
       <section class="side" aria-labelledby="h-worlds">

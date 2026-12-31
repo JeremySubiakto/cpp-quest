@@ -4,6 +4,7 @@ import { WORLDS, LEVELS, bossOf } from './worlds.js';
 import { store, practice, prefs, savePrefs, isCleared, clearedIn, starsIn, streak, isDone, backupText, makeBackup, readBackup, applyBackup, resetAll } from './store.js';
 import { TOPICS, loadBank } from './bank.js';
 import { play } from './sound.js';
+import { keepPictures, storyOn, loadTexts, pastHTML, openScenes } from './story.js';
 import { show, appeared, topBar, tabBar, initials, openDialog, closeDialog, focusTitle } from './view.js';
 
 const RANKS = [[0, 'Newcomer'], [60, 'Explorer'], [180, 'Apprentice'], [360, 'Builder'], [600, 'Tinkerer'], [900, 'Solver'], [1250, 'Engineer'], [1650, 'Architect'], [2100, 'Expert'], [2600, 'Legend']];
@@ -74,15 +75,17 @@ export async function renderProfile() {
         </div></section>
       </div>
       <div class="side">
+        <div id="pf-past" hidden></div>
         <section aria-labelledby="h-badges"><div class="sechead"><h2 class="eyebrow" id="h-badges">Badges</h2><span class="eyebrow" id="pf-bcount"></span></div><div class="card badges" id="pf-badges"></div></section>
         <section aria-labelledby="h-skills"><div class="sechead"><h2 class="eyebrow" id="h-skills">Worlds and topics</h2></div><div class="card bars" id="pf-bars"></div></section>
         <section aria-labelledby="h-set"><div class="sechead"><h2 class="eyebrow" id="h-set">Settings</h2></div><div class="card pad16 sets">
           <div class="set"><span>Code size</span><div class="tabs" role="group" aria-label="Code size">${[[13, 'Small'], [15, 'Medium'], [17, 'Large']].map(([n, t]) => `<button type="button" data-size="${n}" aria-pressed="${(prefs.size || 13) === n}">${t}</button>`).join('')}</div></div>
           <pre class="snippet" id="pf-sample">int coins = 120;</pre>
           <div class="set"><span>Sounds</span><div class="tabs" role="group" aria-label="Sounds"><button type="button" data-sound="" aria-pressed="${!prefs.sound}">Off</button><button type="button" data-sound="1" aria-pressed="${!!prefs.sound}">On</button></div></div>
+          <div class="set"><span>Story</span><div class="tabs" role="group" aria-label="Story"><button type="button" data-story="" aria-pressed="${!storyOn()}">Off</button><button type="button" data-story="1" aria-pressed="${storyOn()}">On</button></div></div>
           <div class="set"><span>Start again from zero</span><button class="btn small ghost" type="button" id="pf-reset">Delete my progress</button></div>
         </div></section>
-        <p class="foot"><span>Real C++ (Clang 22) runs in your browser. Your code never leaves this device.</span><span>The game’s code: MIT. Lessons: CC BY-NC 4.0, so share them with credit, but not for sale. Compiler: <a href="engine/vendor/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">licences</a>.</span><span>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
+        <p class="foot"><span>Real C++ (Clang 22) runs in your browser. Your code never leaves this device.</span><span>The game’s code: MIT. Lessons and story: CC BY-NC 4.0, so share them with credit, but not for sale. Compiler: <a href="engine/vendor/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">licences</a>.</span><span>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
       </div>
     </main>${tabBar('profile')}</section>`, 'Profile');
 
@@ -107,6 +110,8 @@ export async function renderProfile() {
   $('pf-load').addEventListener('click', openLoad);
   document.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => { prefs.size = +b.dataset.size; savePrefs('size'); applyPrefs(); document.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
   document.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => { prefs.sound = !!b.dataset.sound; savePrefs('sound'); play('right'); document.querySelectorAll('[data-sound]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  document.querySelectorAll('[data-story]').forEach((b) => b.addEventListener('click', () => { prefs.story = !!b.dataset.story; savePrefs('story'); if ($('pf-story')) $('pf-story').hidden = !prefs.story || !document.querySelector('[data-scene]'); document.querySelectorAll('[data-story]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); keepPictures(); }));
+  loadTexts().then(() => { const at = $('pf-past'); if (!at) return; at.outerHTML = pastHTML(); document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => openScenes([b.dataset.scene]))); }).catch(() => { /* no story without its texts */ });
   let armed = 0;
   $('pf-reset').addEventListener('click', () => {
     if (Date.now() - armed < 10000) { resetAll(); location.hash = '#home'; location.reload(); return; }

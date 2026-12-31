@@ -13,6 +13,7 @@ import { play } from './sound.js';
 import { LEVELS, WORLDS } from './worlds.js';
 import { store, practice, attempt, codeOf, keepCode, saveItem, isDone, isCleared, clearedIn, save, savePractice, markDay, PROBLEM_REWARD } from './store.js';
 import { show, appeared, subBar, onLeave, coinChip, openDialog } from './view.js';
+import { storyOn, loadTexts, askHTML, viewHTML, seatStory, react, sayer, spoken, lightsOut, lampHTML, paintLamp } from './story.js';
 import { roundFor, solvedInRound, clockHTML, startClock } from './round.js';
 
 const HARD = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
@@ -49,11 +50,13 @@ export function renderPlay(item) {
   const ex = item.tests[0], exIn = testInput(ex);
   const hidden = item.tests.length - 1;
   const eyebrow = isLevel ? `World ${w.n} · Level ${item.index + 1} of ${w.levels.length}` : `${esc(item.topicName || 'Practice')} · ${hardName(item.hard)}`;
+  const kept = codeOf(item);
+  const strip = done || kept !== item.starter ? '' : viewHTML(item, 'strip'); // a phone has room for it only until the player starts
   const back = round ? '#round' : isLevel ? `#world-${w.n}` : `#topic-${item.topic}`;
   show(`<section class="play">
     ${subBar(back, eyebrow, esc(item.title), round ? clockHTML(round) : '<span class="lives" id="lives" role="img"></span>')}
     <div class="wrap"><div class="xp" aria-hidden="true"><i style="width:${isLevel ? Math.round((clearedIn(w) / w.levels.length) * 100) : done ? 100 : 0}%"></i></div></div>
-    <main class="wrap mission-page${round ? ' bare' : ''}"><button class="btn small ghost skip" id="to-code" type="button">Go to the code</button>
+    <main class="wrap mission-page${round ? ' bare' : ''}${isLevel && storyOn() ? ' ringed' : ''}"><button class="btn small ghost skip" id="to-code" type="button">Go to the code</button>${strip}
       <div class="left">${round ? '' : `<section class="card learn" aria-labelledby="h-learn">
         <div class="head"><h2 class="eyebrow" id="h-learn">${ic('book')}${isLevel ? 'How it works' : 'How to think about it'}</h2><button class="toggle" id="learn-toggle" type="button" aria-expanded="${learnOpen}" aria-controls="learn-body">${learnOpen ? 'Hide' : 'Show'}</button></div>
         <div class="body" id="learn-body"${learnOpen ? '' : ' hidden'}>${lesson.map((p) => `<p>${md(p)}</p>`).join('')}${item.example ? `<pre class="snippet">${highlightBlock(item.example)}</pre><button class="btn small ghost" id="watch-ex" type="button">${ic('steps')}Watch it run</button>` : ''}</div>
@@ -61,33 +64,41 @@ export function renderPlay(item) {
       </section>`}
       <section class="card hints" id="hints" aria-labelledby="h-hints" hidden><h2 class="eyebrow" id="h-hints">${ic('bulb')}Hints</h2><ol id="hint-list"></ol><p class="sub">${HEART_RULE}</p><div id="answer"></div></section></div>
       <section class="card task" aria-labelledby="h-task">
-        <h2 class="eyebrow" id="h-task"><i class="dot"></i>Mission</h2>
+        <h2 class="eyebrow" id="h-task"><i class="dot"></i>Mission</h2>${askHTML(item)}
         <p>${md(item.task)}</p>
-        <div class="ex">${exIn ? `<div><span class="label">Example input</span><pre>${esc(exIn.trimEnd())}</pre></div>` : ''}<div><span class="label">Expected output</span><pre>${ex.output ? esc(ex.output) : '(nothing)'}</pre></div></div>
+        <div class="ex">${exIn ? `<div><span class="label">Example input</span><pre>${esc(exIn.trimEnd())}</pre></div>` : ''}<div><span class="label">Expected output</span><pre>${ex.output ? esc(ex.output) : '(nothing)'}</pre></div>${askHTML(item, 'side')}</div>
         ${hidden > 0 ? `<p class="hidden-note">Plus ${plural(hidden, 'hidden test')} with other inputs${item.tests.some((t) => t.big) ? (item.tests.some((t) => t.big && typeof t.input === 'function') ? ', one of them very long' : ', one of them much bigger') : ''}.</p>` : ''}
       </section>
       <section class="editor" aria-label="Code editor">
         <div class="etabs"><span class="etab">${ic('file')}main.cpp</span><span class="sp"></span>${item.play ? `<button class="mini" id="stage" type="button">${ic('pad')}Play</button>` : ''}<button class="mini" id="watch" type="button">${ic('steps')}Watch</button><button class="mini" id="reset" type="button">${ic('reset')}<span>Reset</span></button><span class="std">C++17</span></div>
         ${item.starter.split('\n').length > 60 ? '<button class="link jump" id="to-main" type="button">Go to main(), at the end</button>' : ''}<div id="ed"></div>
       </section>
-      <section class="card output" aria-labelledby="h-out"><div class="out" id="output"></div>${exIn && !item.play ? `<div class="own"><button class="link" id="own-toggle" type="button" aria-expanded="false" aria-controls="own-box">Try your own input</button><div id="own-box" hidden><label class="label" for="own-in">Your input</label><textarea id="own-in" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea><button class="btn small ghost" id="own-run" type="button">${ic('play')}Run once</button><div id="own-out" aria-live="polite"></div></div></div>` : ''}</section>
-      <div class="actions">${round ? '' : '<button class="btn ghost" id="hint" type="button"></button>'}<button class="btn primary" id="run" type="button">${ic('play')}Run<span class="kbd">${MOD} Enter</span></button></div>
+      <section class="card output" aria-labelledby="h-out">${viewHTML(item, 'view')}<div class="out" id="output"></div>${exIn && !item.play ? `<div class="own"><button class="link" id="own-toggle" type="button" aria-expanded="false" aria-controls="own-box">Try your own input</button><div id="own-box" hidden><label class="label" for="own-in">Your input</label><textarea id="own-in" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea><button class="btn small ghost" id="own-run" type="button">${ic('play')}Run once</button><div id="own-out" aria-live="polite"></div></div></div>` : ''}</section>
+      <div class="actions">${isLevel ? '<div class="voice" id="voice"></div>' : ''}${round ? '' : '<button class="btn ghost" id="hint" type="button"></button>'}<button class="btn primary" id="run" type="button">${ic('play')}Run<span class="kbd">${MOD} Enter</span></button></div>
     </main>
   </section>`, item.title);
 
   let running = false;
   let outputState = { kind: 'idle' };
   let saveTimer = 0; // not 0 while typed text waits to be saved
-  const kept = codeOf(item);
   // Replay after "Show the answer" starts from the beginning. The player's own code stays, and the idle card says so.
   const again = done && kept.trim() === item.solution.trim();
   let cleared = done && !again && (!round || !!round.solved[item.id]) && kept.trim() !== item.starter.trim();
   const saved = () => { saveTimer = 0; keepCode(item, ed.value); };
   const ed = createEditor($('ed'), {
     code: again ? item.starter : kept,
-    onInput() { clearTimeout(saveTimer); saveTimer = setTimeout(saved, 400); },
+    onInput() { dropStrip(); clearTimeout(saveTimer); saveTimer = setTimeout(saved, 400); },
     onRun,
   });
+  // The strip goes, and what the player looks at stays where it is. Near the top of the page nothing can make up for its
+  // height, so it stays there until the page is further down, or until Run.
+  function dropStrip(now) {
+    const el = document.querySelector('.strip');
+    if (!el || (!now && el.offsetParent && window.scrollY < el.offsetHeight + 12)) return;
+    const top = $('ed').getBoundingClientRect().top;
+    el.remove();
+    window.scrollBy({ top: $('ed').getBoundingClientRect().top - top, behavior: 'instant' });
+  }
   const flush = () => { if (saveTimer) { clearTimeout(saveTimer); saved(); } };
   window.addEventListener('pagehide', flush);
   onLeave(() => { window.removeEventListener('pagehide', flush); flush(); ed.destroy(); });
@@ -184,8 +195,15 @@ export function renderPlay(item) {
 
   /* ---------- output card ---------- */
   const $out = $('output');
-  function setOutput(o) { outputState = o; $out.innerHTML = outputHTML(o.kind === 'idle' ? { ...o, cleared } : o, item); }
+  function setOutput(o) { outputState = o; $out.innerHTML = outputHTML(o.kind === 'idle' ? { ...o, cleared } : o, item) + (o.said ? sayer(o.said, 'small') : ''); seat(); }
+  // During a Run everything keeps its place, so nothing jumps to and fro.
+  function seat() { if (isLevel && storyOn() && !['busy', 'loading'].includes(outputState.kind)) seatStory(item, outputState.said); }
   setOutput({ kind: 'idle' });
+  if (isLevel && storyOn() && window.ResizeObserver) {
+    const ro = new ResizeObserver(() => requestAnimationFrame(seat)); // another window size, the player's own input, the compiler's words
+    for (const el of [$out, document.querySelector('.output'), document.querySelector('.task'), document.querySelector('.own')]) if (el) ro.observe(el);
+    onLeave(() => ro.disconnect());
+  }
   $out.addEventListener('click', (e) => { const b = e.target.closest('[data-watch]'); if (b) watchNow(+b.dataset.watch); });
   onLeave(Engine.on((state, progress) => {
     if (state === 'loading' && ['idle', 'loading', 'busy'].includes(outputState.kind)) setOutput({ kind: 'loading', progress });
@@ -204,6 +222,7 @@ export function renderPlay(item) {
   async function onRun() {
     if (running) return;
     running = true;
+    dropStrip(true);
     const runBtn = $('run');
     // aria-disabled, not disabled: a disabled button loses keyboard focus, and the next Tab would leave the page.
     runBtn.setAttribute('aria-disabled', 'true');
@@ -223,7 +242,8 @@ export function renderPlay(item) {
     // round shows no hearts, so there it costs nothing.
     if (!round && (['compile', 'wrong', 'crash'].includes(verdict.kind) || (verdict.kind === 'timeout' && verdict.phase === 'run'))) { verdict.price = failedRun(attempt(item)); saveItem(item); paintLives(); }
     if (verdict.kind === 'pass') {
-      award(item, verdict.printed);
+      verdict.said = react(verdict, item);
+      award(item, verdict.printed, verdict.said);
       if (round) { solvedInRound(item.id); location.hash = '#round'; } else location.hash = isLevel ? `#clear-${item.id}` : `#solved-${item.id}`;
       return;
     }
@@ -239,10 +259,13 @@ export function renderPlay(item) {
       const friendly = `What you typed here comes after ${cc('//')}, so C++ skips it. Put it on a line of its own.`;
       if (verdict.kind === 'compile') verdict.explain = { ...verdict.explain, line, friendly, count: 1 }; else verdict.why = `<b>Line ${line}:</b> ${friendly}`;
     }
-    if (line && ed.value === code) ed.error(line);
+    if (ed.value !== code) line = 0; // typed on meanwhile
+    if (line) ed.error(line);
+    verdict.said = react(verdict, item, line);
     setOutput(verdict);
+    if (verdict.kind === 'crash') lightsOut();
     const state = $out.querySelector('.state'), msg = $out.querySelector('.msg');
-    say(`${state ? state.textContent : ''}. ${verdict.price ? verdict.price + ' ' : ''}${msg ? msg.textContent : ''}`);
+    say(`${state ? state.textContent : ''}. ${verdict.price ? verdict.price + ' ' : ''}${msg ? msg.textContent : ''}${verdict.said ? ` ${spoken(verdict.said)}` : ''}`);
     if (narrow()) $out.scrollIntoView({ behavior: scrollMotion(), block: 'nearest' });
   }
   $('run').addEventListener('click', onRun);
@@ -266,7 +289,7 @@ export function renderPlay(item) {
   }
 
   // Get the compiler while the learner reads, and read the #include lines ahead so the first Run is quick.
-  const prefetch = setTimeout(() => { Engine.ensure(); Engine.warm(ed.value, COMPILE_ARGS); }, 400);
+  const prefetch = setTimeout(() => { if (isLevel && storyOn()) loadTexts().catch(() => {}); Engine.ensure(); Engine.warm(ed.value, COMPILE_ARGS); }, 400);
   onLeave(() => clearTimeout(prefetch));
 }
 
@@ -420,7 +443,7 @@ function failedRun(att) {
   return '3 failed runs: 1 heart is gone.';
 }
 
-export function award(item, printed = '') {
+export function award(item, printed = '', said = null) {
   const isLevel = item.kind === 'level';
   const att = attempt(item);
   const stars = att.shown ? 1 : Math.min(3, Math.max(1, Math.round(att.hearts) || 1));
@@ -431,7 +454,7 @@ export function award(item, printed = '') {
   const best = Math.max(stars, prev ? prev.stars || 0 : 0);
   if (isLevel) store.levels[item.id] = { cleared: true, stars: best, at: Date.now() };
   else practice.probs[item.id] = { done: true, hard: item.hard, stars: best, at: Date.now() };
-  store.lastClear = { id: item.id, stars, hints: att.hints, shown: !!att.shown, lost: att.lost, printed: printed.trimEnd().slice(0, 2000), coins: first ? reward.coins : 0, xp: first ? reward.xp : 0, first };
+  store.lastClear = { id: item.id, stars, hints: att.hints, shown: !!att.shown, lost: att.lost, printed: printed.trimEnd().slice(0, 2000), coins: first ? reward.coins : 0, xp: first ? reward.xp : 0, first, ...(said ? { said } : {}) };
   delete (isLevel ? store.attempts : practice.attempts)[item.id];
   // Saving adds up coins and XP again from every clear, so a first clear adds its reward exactly once.
   const kept = [savePractice(item.id), save(item.id)].every(Boolean);
@@ -460,6 +483,7 @@ export function renderClear(item, next) {
   // On a new device the levels can be there without the code (the short text code leaves it out). Then the model answer plays.
   const mine = codeOf(item), own = mine.trim() !== item.starter.trim(), game = own ? mine : item.solution;
   const extra = missingIncludes(bareCode(mine), mine), given = testInput(item.tests[0]).trimEnd();
+  const told = lampHTML(item, last);
   const star = (n, cls) => ic('star', `${cls}${last.stars >= n ? '' : ' off'}`);
   const main = isLevel
     ? next && !nextWorld ? `<a class="btn primary" href="#play-${next.id}">${next.boss ? `Next: World ${w.n} boss` : 'Next level'} ${ic('chev')}</a>`
@@ -467,10 +491,11 @@ export function renderClear(item, next) {
     : next ? `<a class="btn primary" href="#solve-${next.id}">Next problem ${ic('chev')}</a>` : `<a class="btn primary" href="#topic-${item.topic}">Back to the topic ${ic('chev')}</a>`;
   show(`<section class="clear">
     <header class="wrap tbar"><a class="iconbtn" href="${isLevel ? `#world-${w.n}` : `#topic-${item.topic}`}" aria-label="Close">${ic('close')}</a><span class="ttl"></span>${coinChip()}</header>
-    <main class="wrap clear-page">
+    <main class="wrap clear-page${told ? ' told' : ''}">
       <p class="eyebrow">${isLevel ? `World ${w.n} · Level ${item.index + 1} complete` : `${esc(item.topicName)} · ${hardName(item.hard)}`}</p>
       <h1 class="title big">${sceneDone ? 'Quest complete' : worldDone ? `World ${w.n} complete` : isLevel ? 'Level clear' : 'Solved'}</h1>
       <div class="stars${last.first ? ' pop' : ''}" role="img" aria-label="${last.stars} of 3 stars">${star(1, '')}${star(2, 'mid')}${star(3, '')}</div>
+      ${told}
       ${last.lost && !last.shown ? `<p class="sub center">${last.lost * 3} failed runs cost ${plural(last.lost, 'heart')}.</p>` : ''}
       <div class="card stats"><div><b class="xpv">+${last.xp}</b><span>XP</span></div><div><b>${last.hints}</b><span>Hints</span></div><div><b class="coin">${ic('coin')}+${last.coins}</b><span>Coins</span></div></div>
       ${isLevel ? `<div class="card skill"><span class="tile">${esc(item.tile || item.skill)}</span><div><span class="eyebrow">${last.first ? 'New skill unlocked' : 'Skill practiced'}</span>${item.boss ? '' : `<code>${esc(skillLine(item))}</code>`}<p>${esc(item.title)}: ${esc(item.skill)}.${last.first ? '' : ' Replays keep your best stars but give no new coins.'}${up}</p></div></div>` : `<div class="card skill"><span class="tile">${ic('check')}</span><div><span class="eyebrow">${last.first ? 'New problem solved' : 'Solved again'}</span><p>${esc(item.title)}.${last.first ? '' : ' Your best stars stay.'}${up}</p></div></div>`}
@@ -489,7 +514,8 @@ export function renderClear(item, next) {
   </section>`, worldDone ? `World ${w.n} complete` : isLevel ? 'Level clear' : 'Solved');
   $('watch-model').addEventListener('click', () => openWatch({ code: item.solution, given: givenIn(item), harness: item.harness || '', input: testInput(item.tests[0]), title: 'Model answer' }));
   $('copy-model').addEventListener('click', async () => toast((await copyText(item.solution.trim() + '\n')) ? 'Copied.' : 'Copying is not allowed here. Select the text instead.'));
-  if (last.first && !last.sung) { play(worldDone ? 'world' : 'clear'); store.lastClear.sung = true; }
+  if (told) paintLamp(item);
+  if (last.first && !last.sung) { if (told) play('drum'); play(worldDone ? 'world' : 'clear', told ? 0.5 : 0); store.lastClear.sung = true; }
   let refused = false;
   if ($('share')) $('share').addEventListener('click', async () => {
     const url = 'https://jeremysubiakto.github.io/cpp-quest/', text2 = `I finished World ${w.n} of C++ Quest: ${w.name}.`;

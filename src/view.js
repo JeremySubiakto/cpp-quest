@@ -18,8 +18,8 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
   last = { at, x: e.clientX, y: e.clientY };
   if (again && at - drawn < 600 && !e.target.closest('.tbar a.iconbtn')) { e.preventDefault(); e.stopPropagation(); } // the Back arrow may go up twice
 }, true);
-// The same for Enter held down a little too long: it repeats by itself.
-if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if (!e.repeat) keyAt = performance.now(); else if (drawn >= keyAt) e.preventDefault(); }, true);
+// The same for Enter or Space held down a little too long: they repeat by themselves.
+if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; if (!e.repeat) keyAt = performance.now(); else if (drawn >= keyAt) e.preventDefault(); }, true);
 export function show(html, title) { appeared(); $('app').innerHTML = html; document.title = title ? `${title} · C++ Quest` : 'C++ Quest'; }
 
 export const initials = () => { const w = (prefs.name || '').trim().split(/\s+/).filter(Boolean); return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : (w[0][1] || ''))).toUpperCase() : 'P1'; };

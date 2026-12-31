@@ -9,11 +9,12 @@
 //   again        what went wrong once: full storage, old tabs, phone keyboards, lines out of view
 //   rules        hearts and stars, what the program printed, today's drills, the first view of the game
 //   editor       long programs, pasted text, the symbol keys of a phone
+//   story        the scenes, a sentence for every level, what people say after a Run, the lamps, the switch, offline
 //   trouble      programs that never end, files that get lost, old browsers, blocked features, progress that is not kept
 // The parts do not depend on each other. Two at a time is a good number for a laptop.
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { open, sleep } from './browser.mjs';
+import { ROOT, open, sleep } from './browser.mjs';
 import { LEVELS, WORLDS } from '../src/worlds.js';
 
 const part = process.argv[2] || '';
@@ -23,6 +24,11 @@ const ok = (name, good, detail = '') => { results.push(`${good ? 'PASS' : 'FAIL'
 const progress = (upTo) => { const levels = {}; for (const l of LEVELS) if (l.world.n <= upTo) levels[l.id] = { cleared: true, stars: 3, at: 1 }; return { 'cppquest.progress.v1': { v: 1, levels, attempts: {}, code: {}, learn: {}, coins: 0, xp: 0, lastClear: null } }; };
 const page = await open({ keep: join(tmpdir(), 'cppquest-play-' + part), shots });
 const { js, until, go, click } = page;
+// The scenes have a part of their own. Everywhere else the player has seen them all, so none lies over the page.
+const SCENE_IDS = ['door', ...WORLDS.flatMap((w) => [`start-${w.n}`, `after-${w.n}`]), 'address', 'new-neighbour'];
+const heard = { 'cppquest.story.v1': { v: 1, seen: Object.fromEntries(SCENE_IDS.map((id) => [id, 1])), had: {}, used: {}, fails: {} } };
+const plainSeed = page.seed;
+page.seed = (data) => plainSeed({ ...heard, ...data });
 const setCode = (code) => js(`(() => { const ta = document.querySelector('#ed textarea'); ta.value = ${JSON.stringify(code)}; ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const run = () => click('#run');
 const verdict = async (ms = 60000) => { await until(`location.hash.startsWith('#clear-') || location.hash.startsWith('#solved-') || (document.getElementById('run') && document.getElementById('run').getAttribute('aria-disabled') !== 'true' && !/Running|Getting the compiler/.test(document.querySelector('#output .state')?.textContent || ''))`, ms, 'a verdict'); return js(`document.getElementById('output') ? document.getElementById('output').innerText : 'CLEAR ' + location.hash`); };
@@ -37,6 +43,202 @@ const caret = () => js(`(() => { const ta = ${area}; return ta.value.slice(0, ta
 const press = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(120); };
 
 const PARTS = {
+  async story() {
+    const { LINES, HOME, PEOPLE } = await import('../content/story.js'), { SCENES, REACT } = await import('../content/story-scenes.js');
+    const STORY = 'cppquest.story.v1', first = (n, extra = {}) => ({ 'cppquest.progress.v1': { ...progress(0)['cppquest.progress.v1'], levels: Object.fromEntries(LEVELS.slice(0, n).map((l) => [l.id, { cleared: true, stars: 3, at: 1 }])), ...extra } });
+    const quotes = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+    const scene = () => js(`(() => { const s = document.querySelector('.veil.scene'); return s ? s.querySelector('.says .on q').textContent : ''; })()`).then(quotes);
+    const gone = () => js(`!document.querySelector('.veil') && !document.getElementById('app').inert`);
+    const seen = () => js(`Object.keys(JSON.parse(localStorage.getItem('${STORY}') || '{"seen":{}}').seen).sort().join(' ')`);
+    await page.size(390, 844, true);
+
+    // The words of a scene arrive a moment after the screen.
+    const settle = () => js(`import('./src/story.js').then((m) => m.loadTexts()).then(() => new Promise((ok) => setTimeout(ok, 40))).catch(() => 0)`), plainLoad = page.load, go = async (...a) => { await page.go(...a); await settle(); };
+    page.load = async (...a) => { await plainLoad(...a); await settle(); };
+
+    // The first visit: the door, one sentence at a time. The offline copy of an earlier run would answer for lost files.
+    await plainSeed({}); await js(`navigator.serviceWorker.getRegistrations().then((l) => Promise.all(l.map((r) => r.unregister()))).then(() => caches.keys()).then((k) => Promise.all(k.filter((x) => x.startsWith('cppquest-app-')).map((x) => caches.delete(x)))).then(() => true)`); await page.load('');
+    ok('the first visit opens at the door', await scene() === SCENES.door.lines[0][1], await scene());
+    ok('it is a dialog, the page behind it is out of reach, and the focus is in it', await js(`(() => { const d = document.querySelector('.scene [role=dialog]'); return !!d && d.getAttribute('aria-modal') === 'true' && document.getElementById('app').inert && d.contains(document.activeElement); })()`));
+    await sleep(200); ok('it is read out', (await js(`document.querySelector('.scene [role=status]').textContent`)).includes(SCENES.door.lines[0][1]));
+    ok('only one sentence can be reached', await js(`[...document.querySelectorAll('.says .sayer')].filter((x) => getComputedStyle(x).visibility === 'visible').length === 1`));
+    await page.key('ArrowRight'); ok('the right arrow goes on', await scene() === SCENES.door.lines[1][1], await scene());
+    await page.key('ArrowLeft'); ok('the left arrow goes back', await scene() === SCENES.door.lines[0][1]);
+    await page.key('Enter'); ok('Enter goes on', await scene() === SCENES.door.lines[1][1]);
+    await page.key('ArrowLeft'); await press(190, 180); ok('a click on the picture goes on', await scene() === SCENES.door.lines[1][1], await scene()); await page.key('ArrowLeft'); ok('and the keys still work after it', await scene() === SCENES.door.lines[0][1], await js('document.activeElement.tagName')); await page.key('ArrowRight');
+    // A key held down counts once, the browser keeps its own keys, and the focus stays in the scene.
+    await page.key('ArrowLeft'); await js(`document.querySelector('#sc-next').focus()`); const enter = (type, autoRepeat) => page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r', autoRepeat } : {}) }).catch(() => {});
+    await enter('keyDown', false); for (let i = 0; i < 4; i++) await enter('keyDown', true); await enter('keyUp'); ok('Enter held down on Next goes one sentence on', await scene() === SCENES.door.lines[1][1], await scene());
+    ok('Alt and an arrow is left to the browser', await js(`(() => { const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }); document.activeElement.dispatchEvent(e); return !e.defaultPrevented; })()`) && await scene() === SCENES.door.lines[1][1], await scene());
+    for (let i = 1; i < SCENES.door.lines.length; i++) await click('#sc-next');
+    await sleep(250); ok('after the last sentence the game is there', await gone() && await seen() === 'door' && await js('location.hash') !== '#undefined', await seen());
+    await page.load(''); ok('and the door does not come again', await scene() === '');
+    await go('#play-1-1'); ok('nothing more before the first mission', await scene() === '', await scene());
+    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: { door: 1 }, had: {}, used: {}, fails: {} } }); await page.load('#home'); await go('#clear-1-1'); ok('World 1 opens once the first program works', await scene() === SCENES['start-1'].lines[0][1], await scene());
+    await click('#sc-skip'); await sleep(250); ok('Skip closes it for good', await gone() && await seen() === 'door start-1', await seen());
+    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: {}, had: {}, used: {}, fails: {} } }); await page.load('#clear-1-1'); await until(`!!document.querySelector('.veil.scene')`, 5000, 'the door').catch(() => {}); ok('somebody who missed the door sees it first', await scene() === SCENES.door.lines[0][1], await scene());
+    for (let i = 0; i < SCENES.door.lines.length; i++) await click('#sc-next'); ok('and then World 1 opens', await scene() === SCENES['start-1'].lines[0][1], await scene()); await click('#sc-skip'); await sleep(250); ok('both are seen then', await gone() && await seen() === 'door start-1', await seen());
+    ok('the focus is back on the page', await js(`document.activeElement.tagName === 'H1' || document.getElementById('app').contains(document.activeElement)`));
+    await go('#home'); await go('#play-1-1'); ok('a scene comes once', await scene() === '');
+    await plainSeed({}); await page.load(''); await page.key('Escape'); await sleep(250); ok('Escape skips too', await gone() && await seen() === 'door');
+    await plainSeed({}); await page.load(''); await js('history.back(); true'); await sleep(300); ok('Back closes the scene and not the page', await gone() && await js(`!!document.querySelector('.home')`));
+    await plainSeed({}); await page.load('#play-1-1'); await js('location.reload(); true'); await sleep(400); await until(`document.readyState === 'complete' && !!document.querySelector('#app > section')`, 15000, 'the page'); await sleep(300);
+    ok('a reload in the middle of a scene shows it again', await scene() === SCENES.door.lines[0][1], await scene());
+    await plainSeed({}); await page.load('#practice'); ok('no scene over the practice page', await scene() === '');
+
+    // Players from before the story.
+    await plainSeed(progress(4)); await page.load(''); ok('old progress: nothing on the home screen', await scene() === '');
+    await go('#play-2-3'); ok('nor in an old world', await scene() === '');
+    await go('#world-5'); ok('the current world shows its scene', await scene() === SCENES['start-5'].lines[0][1], await scene());
+    await page.key('Escape'); await sleep(250); await go('#play-5-1'); await go('#play-1-8'); await go('#home'); await sleep(200); ok('and that is the only one', await scene() === '' && await seen() === 'start-5', await seen());
+    await go('#profile'); ok('the profile has everything up to here', await js(`[...document.querySelectorAll('[data-scene]')].map((b) => b.dataset.scene).join(' ')`) === 'door start-1 after-1 start-2 after-2 start-3 after-3 start-4 after-4 start-5');
+    await js(`document.querySelector('[data-scene="after-3"]').focus(); true`); await click('[data-scene="after-3"]'); ok('and shows a scene again', await scene() === SCENES['after-3'].lines[0][1]); await page.shot('story-again'); await page.key('Escape'); await sleep(250);
+    ok('the focus is back on its picture', await js(`document.activeElement.dataset.scene`) === 'after-3');
+
+    // A sentence for each level, its face, and no file that does not arrive.
+    await page.seed(progress(9)); await page.load('');
+    const missing = [];
+    for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); const q = quotes(await text('.task .sayer q')), who = await text('.task .sayer b'); if (q !== LINES[l.id][1] || who !== PEOPLE[LINES[l.id][0]].name) missing.push(`${l.id}: ${who}, ${q}`); }
+    ok('each of the 72 levels has its sentence', missing.length === 0, missing.join(' | '));
+    const broken = await js(`Promise.all(${json([...Object.keys(PEOPLE).map((p) => `story/faces/${p}.webp`), ...Object.values(SCENES).map((s) => `story/scenes/${s.pic}.webp`)])}.map((f) => fetch(f).then((r) => (r.ok ? '' : f)))).then((l) => l.filter(Boolean).join(' '))`);
+    ok('every face and picture is there', broken === '', broken);
+    await go('#solve-even-gems', `location.hash === '#solve-even-gems' && !!document.querySelector('#ed textarea')`); ok('practice has no story', await js(`!document.querySelector('.sayer, .strip, .view')`));
+
+    // The picture on a phone: at most a quarter of the screen, gone with the first key.
+    for (const [w, h] of [[390, 844], [320, 640], [430, 932]]) {
+      await page.size(w, h, true); await page.seed({}); await page.load('#play-1-1');
+      ok(`${w}x${h}: the picture is at most a quarter of the screen`, await js(`(() => { const r = document.querySelector('.strip').getBoundingClientRect(); return r.height > 100 && r.height <= innerHeight / 4 + 1; })()`));
+      ok(`${w}x${h}: nothing sticks out`, await js('document.documentElement.scrollWidth <= innerWidth'));
+      const y = await js(`(() => { const t = document.querySelector('#ed textarea'); t.focus(); t.scrollIntoView({ block: 'center' }); return t.getBoundingClientRect().top; })()`); await sleep(100); await js(`(() => { const t = document.querySelector('#ed textarea'); t.value += ' '; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await sleep(150);
+      ok(`${w}x${h}: typing takes it away, and the code stays where it is`, await js(`!document.querySelector('.strip') && Math.abs(document.querySelector('#ed textarea').getBoundingClientRect().top - ${y}) < 3`), await js(`document.querySelector('#ed textarea').getBoundingClientRect().top - ${y}`));
+    }
+    await page.load('#play-1-1'); await page.size(390, 844, true); await page.seed(first(1)); await page.load('#play-1-1'); ok('no picture above a cleared level',  await js(`!document.querySelector('.strip')`));
+
+    const strips = []; for (const id of ['1-2', '1-5', '1-8', '2-1', '2-2', '2-8']) { await page.seed(first(LEVELS.indexOf(levelById(id)))); await page.load('#play-' + id); if (await js(`!!document.querySelector('.strip')`)) strips.push(id); } ok('the picture is only above the first level and the boss of a world', strips.join(' ') === '1-8 2-1 2-8', strips.join(' '));
+    // At the top of a tablet's page nothing can make up for the picture, so the code must not jump.
+    await page.size(820, 1180, true); await page.seed({}); await page.load('#play-1-1'); const jump = await js(`(() => { const t = document.querySelector('#ed textarea'), a = t.getBoundingClientRect().top; t.focus({ preventScroll: true }); t.value += ' '; t.dispatchEvent(new Event('input', { bubbles: true })); return [scrollY, t.getBoundingClientRect().top - a]; })()`); ok('820x1180: the first key at the top of the page moves nothing', jump[0] === 0 && Math.abs(jump[1]) < 3, jump.join(' '));
+
+    // On a laptop the task keeps its room: the same part of it can be read with the story and without.
+    const cuts = async (story) => { await page.seed({ ...first(72), 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false, story } }); await page.load('#home'); const out = []; for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); out.push(await js(`(() => { const t = document.querySelector('.task'), v = [...document.querySelectorAll('.task .sayer, #voice .sayer')].filter((x) => x.offsetParent), b = (x) => x.getBoundingClientRect(); return [Math.max(0, Math.round(b([...t.children].find((x) => x.tagName === 'P')).bottom - b(t).bottom)), v.length, v.every((x) => b(x).bottom <= innerHeight && b(x).right <= innerWidth && b(x).height <= 110), Math.round(b(document.querySelector('.actions')).height)]; })()`)); } return out; };
+    for (const [w, h] of [[1280, 720], [1366, 657], [1280, 800], [1024, 768]]) { await page.size(w, h, false); const off = await cuts(false), on = await cuts(true), bad = LEVELS.filter((l, i) => on[i][0] > off[i][0] + 1 || on[i][1] !== 1 || !on[i][2] || on[i][3] > off[i][3]).map((l) => l.id); ok(`${w}x${h}: every task is as easy to read as without the story, and somebody asks for it`, bad.length === 0, bad.join(' ')); }
+
+    // After a Run, with the real compiler.
+    for (const [w, h] of [[1280, 720], [1366, 650], [1024, 768], [1280, 800]]) {
+      await page.size(w, h, false); await page.seed(first(2)); await page.load('#play-1-3'); await setCode('#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << 65;\n  return 0;\n}\n'); await run(); await verdict(120000); await sleep(200);
+      ok(`${w}x${h}: a wrong answer shows all of the comparison, and the sentence`, await js(`(() => { const c = document.querySelector('.output').getBoundingClientRect(), p = [...document.querySelectorAll('#output .cmp pre, #output [data-watch]')], s = [...document.querySelectorAll('.said-low #voice .sayer, #output .sayer')].filter((x) => x.offsetParent); return p.length === 3 && p.every((x) => x.getBoundingClientRect().bottom <= c.bottom) && s.length === 1 && s[0].getBoundingClientRect().bottom <= (s[0].closest('.output') ? c.bottom : innerHeight) && s[0].getBoundingClientRect().top > p[2].getBoundingClientRect().bottom; })()`));
+    }
+    await page.size(1280, 800, false); await page.seed(first(3)); await page.load('#play-1-4');
+    const said = () => js(`(() => { const el = [...document.querySelectorAll('.said-low #voice .sayer, #output .sayer, .lamp .sayer')].find((x) => x.offsetParent); return el ? el.querySelector('q').textContent : ''; })()`).then(quotes);
+    const from = (list) => async () => { const s = await said(); return list.some((x) => x[1] === s); };
+    const four = levelById('1-4'), runIt = async (code) => { await setCode(code); await run(); return verdict(120000); };
+    let t = await runIt(four.solution.replace('int hp', 'int hpp')); ok('does not build: somebody says so, and the explanation stays', await from(REACT.first.build)() && /Didn.t build/.test(t) && /Line \d/.test(t), `${await said()} ${t}`);
+    await sleep(120); ok('it is read out after the verdict', /^Didn.t build.* says: /.test(await text('#say')), await text('#say'));
+    t = await runIt('#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << 65;\n  return 0;\n}\n'); ok('wrong answer', await from(REACT.first.wrong)() && /Expected/i.test(t), await said()); await page.shot('story-wrong');
+    t = await runIt('#include <iostream>\nusing namespace std;\n\nint main() {\n  vector<int> bag;\n  cout << bag[3];\n  return 0;\n}\n'.replace('\n', '\n#include <vector>\n')); ok('crash: the light goes out once', await from(REACT.first.crash)() && await js(`(() => { const v = document.querySelector('.view'), c = getComputedStyle(v.offsetParent ? v.querySelector('img') : document.querySelector('.task')); return /^(dark|dusk)$/.test(c.animationName) && c.animationIterationCount === '1' && getComputedStyle(document.querySelector('.output')).animationName === 'none'; })()`), await said());
+    await until(`!document.querySelector('.view.dark, .mission-page.dark')`, 6000, 'the light').then(() => ok('and it is over after that', true), (e) => ok('and it is over after that', false, e.message));
+    t = await runIt('int main() {\n  volatile int n = 0;\n  while (n < 1) {\n    n = n * 2;\n  }\n  return 0;\n}\n'); ok('never ends', await from(REACT.first.endless)() && /Ran too long/.test(t), await said());
+    t = await runIt(four.solution.replace('int hp', 'int hpp')); ok('the second time another kind of sentence comes', await from(REACT.later.build)(), await said());
+    t = await runIt(four.solution.replace('int hp', 'int hpp')); ok('from the sixth failed run on only kind ones', await from(REACT.later.tired)(), await said());
+    t = await runIt(four.solution); ok('cleared: a sentence and the lamp', t.startsWith('CLEAR') && await from(REACT.later.passed)() && await text('.new-lamp p') === 'The next lamp in Lane 1 is on.', `${await said()} ${await text('.new-lamp p')}`);
+    await until(`!!document.querySelector('#lamp-on.in')`, 8000, 'the lamp'); const same = await said(); await page.shot('story-clear'); await js('location.reload(); true'); await sleep(400); await until(`document.readyState === 'complete' && !!document.querySelector('.clear')`, 15000, 'the page'); ok('a reload keeps the sentence', await said() === same && same !== '');
+
+    const under = []; for (const id of ['2-1', '3-1', '4-1']) { await page.seed(first(LEVELS.indexOf(levelById(id)) + 1, { lastClear: { id, stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } })); await page.load('#clear-' + id); if (!(await js(`document.querySelector('.new-lamp').matches('.high')`))) under.push(id); } ok('the words do not lie on a lamp at the lower edge', under.length === 0, under.join(' '));
+
+    // Which sentence: all of a list before one comes again, and never the same twice in a row.
+    await page.size(390, 844, true); await page.seed(first(3)); await page.load('#home'); const many = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS, out = {}; for (const [k, v] of [['wrong', { kind: 'wrong' }], ['build', { kind: 'compile' }], ['crash', { kind: 'crash' }], ['endless', { kind: 'timeout', phase: 'run' }], ['passed', { kind: 'pass' }]]) out[k] = Array.from({ length: 40 }, (_, i) => m.react(v, lv[i + 20], 3)[1]); out.tired = Array.from({ length: 40 }, () => m.react({ kind: 'wrong' }, lv[60], 3)[1]).slice(5); out.none = [m.react({ kind: 'engine' }, lv[0]), m.react({ kind: 'timeout', phase: 'build' }, lv[0]), m.react({ kind: 'pass' }, { kind: 'problem', id: 'x' })]; return out; })`);
+    for (const k of ['wrong', 'build', 'crash', 'endless', 'passed', 'tired']) { const list = REACT.later[k].map((x) => x[1]), n = list.length, got = many[k].filter((x, i) => i || list.includes(x)); // the very first time has sentences of its own
+      ok(`${k}: no sentence twice in a row, all of them are used`, got.every((x, i) => list.includes(x) && x !== got[i - 1]) && new Set(got).size === n, got.slice(0, 6).join(' | ')); }
+    ok('nobody comments on the compiler itself, or on practice', many.none.every((x) => x === null));
+    await page.seed(first(3)); await page.load('#home'); const plain = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS, out = Array.from({ length: 30 }, (_, i) => m.react({ kind: 'compile' }, lv[i], 0)[1]); out.push(m.react({ kind: 'compile' }, lv[40], 4)[1]); return out; })`);
+    ok('no ring in the sentence when no line is marked', plain.slice(0, 30).every((x) => !/\bring\b/.test(x)) && REACT.first.build.some((x) => x[1] === plain[30]), plain.slice(28).join(' | '));
+    await page.seed(first(3)); await page.load('#home'); const replay = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS; return [m.react({ kind: 'pass' }, lv[1])[1], m.react({ kind: 'pass' }, lv[3])[1]]; })`);
+    ok('a new light is only spoken of when there is one', REACT.later.passed.some((x) => x[1] === replay[0]) && REACT.first.passed.some((x) => x[1] === replay[1]), replay.join(' | '));
+    await page.seed(first(3)); await page.load('#home'); const late = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS; for (let i = 0; i < 7; i++) m.react({ kind: 'wrong' }, lv[4]); m.react({ kind: 'pass' }, lv[4]); return m.react({ kind: 'pass' }, lv[5])[1]; })`); ok('after a hard first clear the next one is not the first again', REACT.later.passed.some((x) => x[1] === late), late);
+    await page.seed(first(3)); await page.load('#home'); ok('a full round comes before the first one again', await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS, g = Array.from({ length: ${1 + REACT.later.wrong.length} }, (_, i) => m.react({ kind: 'wrong' }, lv[i])[1]); return new Set(g).size === g.length; })`));
+
+    // Bosses and the end.
+    await page.size(390, 844, true); const boss = (n) => ({ lastClear: { id: `${n}-8`, stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } });
+    await plainSeed({ ...first(8, boss(1)), [STORY]: { v: 1, seen: { door: 1, 'start-1': 1 }, had: {}, used: {}, fails: {} } }); await page.load('#clear-1-8'); ok('a scene after the boss', await scene() === SCENES['after-1'].lines[0][1], await scene()); await page.key('Escape'); await sleep(250); ok('then the stars', await gone() && /World 1 complete/.test(await text('h1')));
+    await go('#world-2'); ok('and one for the new world', await scene() === SCENES['start-2'].lines[0][1]); await page.key('Escape'); await sleep(250);
+    await plainSeed({ ...first(72, boss(9)), [STORY]: { v: 1, seen: {}, had: {}, used: {}, fails: {} } }); await page.load('#clear-9-8'); const end = ['after-9', 'address'].flatMap((id) => SCENES[id].lines.map((x) => x[1])), told = [await scene()];
+    for (let i = 1; i < end.length; i++) { await page.key('ArrowRight'); told.push(await scene()); } ok('after the last boss come the gate and the roof', told.join('|') === end.join('|'), told.join('|')); await click('#sc-next'); await sleep(250); ok('and then the stars', await gone() && /Quest complete/.test(await text('h1')));
+    await go('#home'); const her = SCENES['new-neighbour'].lines; ok('the new neighbour comes when the home screen opens', await scene() === her[0][1] && quotes(await text('.tale')) === HOME.find((h) => h.when === 72).line, `${await scene()} ${await text('.tale')}`); for (let i = 1; i < her.length; i++) await page.key('ArrowRight');
+    ok('her line has no semicolon, and its key is the bright one', !/;/.test(await text('#sc-code pre')) && await js(`document.getElementById('sc-key').matches('.primary') && !document.getElementById('sc-next').matches('.primary')`)); await sleep(500); await page.shot('story-semicolon'); await js(`document.getElementById('sc-key').focus()`); await page.key('ArrowLeft'); ok('the focus stays in the scene when its key goes', await js(`document.querySelector('.scene').contains(document.activeElement)`), await js('document.activeElement.tagName')); await page.key('ArrowRight'); await page.key(';'); ok('the one key puts it there', /;$/.test((await text('#sc-code pre')).trim()) && await js(`!document.getElementById('sc-key') && document.getElementById('sc-next').matches('.primary')`), await text('#sc-code')); await page.key('Escape'); await sleep(250);
+    ok('then the line under the title is the last one', quotes(await text('.tale')) === HOME.find((h) => h.when === 73).line, await text('.tale'));
+    const nine = { ...first(0), 'cppquest.progress.v1': { ...first(0)['cppquest.progress.v1'], levels: Object.fromEntries(WORLDS.map((w) => [`${w.n}-8`, { cleared: true, stars: 3, at: 1 }])), ...boss(9) } }, fresh = { [STORY]: { v: 1, seen: {}, had: {}, used: {}, fails: {} } };
+    await plainSeed({ ...nine, ...fresh }); await page.load('#clear-9-8'); await page.key('Escape'); await sleep(250); await go('#home'); await sleep(200); ok('only bosses beaten: the new neighbour waits for all 72', await scene() === '' && await seen() === 'address after-9', await seen()); ok('and the home line does not say that all lamps are on', quotes(await text('.tale')) === HOME[1].line, await text('.tale'));
+    await plainSeed(first(72)); await page.load(''); ok('all 72 cleared before there was a story: only the new neighbour', await scene() === her[0][1]); await page.key('Escape'); await sleep(250); await go('#world-9'); await sleep(200); ok('and nothing after her', await scene() === '' && await seen() === 'new-neighbour', await seen());
+    // The name.
+    for (const [name, want] of [['Ana', 'Ana'], ['', 'Room Six'], ['<b>x', '<b>x'], ['A$$AP', 'A$$AP'], ['Ana W.', 'Ana W.'], ['$&x', '$&x'], ['W'.repeat(20), 'W'.repeat(20)]]) { await page.seed({ ...progress(8), 'cppquest.prefs.v1': { v: 1, name, size: 13, sound: false } }); await page.load('#profile'); await click('[data-scene="after-8"]'); for (let i = 1; i < SCENES['after-8'].lines.length; i++) await page.key('ArrowRight'); ok(`the committee list says ${want}`, await text('.paper li:last-child') === want, await text('.paper'));
+      ok(`${want}: it stays on the paper`, await js(`(() => { const p = document.querySelector('.paper'), a = p.getBoundingClientRect(); return p.scrollWidth <= p.clientWidth && a.left >= 0 && a.right <= innerWidth; })()`)); const last = SCENES['after-8']; ok(`${want}: the last sentence`, await scene() === (name ? last.named.replace('{name}.', () => (name.endsWith('.') ? name : name + '.')) : last.lines.at(-1)[1]), await scene());
+      if (name === 'Ana') { await sleep(150); await page.key('ArrowLeft'); await page.key('ArrowLeft'); await page.key('ArrowRight'); await sleep(150); ok('the paper is read out', /Committee\. Pak Mul, Bu Tuti, Nayla, Ana\./.test(await js(`document.querySelector('.scene [role=status]').textContent`)), await js(`document.querySelector('.scene [role=status]').textContent`)); await page.shot('story-paper'); } }
+
+    // The lanes on the home screen.
+    for (const [n, want, line] of [[0, 'All lamps are off', 0], [1, '1 of 40 lamps is on', 1], [13, '13 of 40 lamps are on', 8], [40, 'All 40 lamps are on.', 40], [45, 'light in 5 windows', 40], [54, 'light in 14 windows', 48], [55, 'light in 15 windows', 55], [56, 'light in 16 windows', 56], [63, 'light in 23 windows', 63], [72, 'light in 32 windows', 73]]) {
+      await page.seed(first(n)); await page.load('#home'); await until(`!!document.querySelector('#lanes.in')`, 8000, 'the lanes'); const label = await js(`document.getElementById('lanes').getAttribute('aria-label')`), tale = quotes(await text('.tale'));
+      ok(`${n} cleared: ${want}`, label.includes(want) && tale === HOME.find((h) => h.when === line).line, `${label} ${tale}`); if (n === 13) await page.shot('story-home');
+    }
+    const light = async (n) => { await page.seed(first(n)); await page.load('#home'); await until(`!!document.querySelector('#lanes.in')`, 8000, 'the lanes'); return js(`import('./story/lanes.js').then(({ LAMPS, WINDOWS }) => { const x = document.getElementById('lanes').getContext('2d'); return [...LAMPS, ...WINDOWS].map(([a, b]) => { const d = x.getImageData(Math.max(0, a - 3), Math.max(0, b - 3), 7, 7).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; }); })`); };
+    const dark = await light(0), some = await light(13); ok('13 cleared: these 13 lamps are brighter', some.slice(0, 13).every((x, i) => x > dark[i]) && some.slice(20, 40).filter((x, i) => x > dark[20 + i] + 400).length < 4, some.map((x, i) => x - dark[i]).join(' '));
+
+    // Pictures that do not come leave the page as it was.
+    page.lost = (p) => p.endsWith('.webp'); await page.size(1280, 800, false); await page.seed(first(9)); await page.load('#home'); await until(`!document.getElementById('lanes')`, 8000, 'the end of the lanes').catch(() => {}); ok('no pictures: the home screen has its drawing', await js(`!document.getElementById('lanes') && !!document.querySelector('.cover svg')`));
+    await go('#play-2-2'); await until(`document.querySelector('.view').hidden && !document.querySelector('.face img')`, 8000, 'the end of the pictures').catch(() => {}); ok('and a mission has no hole', await js(`(() => { const v = document.querySelector('.view'); return v.offsetParent === null && !document.querySelector('.face img') && !!document.querySelector('.task .face').textContent; })()`)); page.lost = '';
+
+    // Less movement.
+    // (Only where the browser can be told so.)
+    if (await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }).then(() => true, () => false)) {
+      await page.size(390, 844, true); await plainSeed({}); await page.load(''); await sleep(700); ok('no movement when the system asks for less', await js(`document.querySelector('.camera').getAnimations({ subtree: true }).length === 0 && getComputedStyle(document.querySelector('.camera')).animationName === 'none' && !document.querySelector('.camera canvas')`)); await page.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+    // The camera in a scene drifts where the browser draws in three dimensions, otherwise the picture stays as it is.
+    await page.size(1280, 800, false); await plainSeed({}); await page.load('');
+    if (await js(`!!document.createElement('canvas').getContext('webgl') && !!document.querySelector('.camera img')`)) {
+      await until(`!!document.querySelector('.camera canvas.in')`, 9000, 'the moving picture'); ok('the picture of a scene moves', await js(`(() => { const c = document.querySelector('.camera canvas'), i = document.querySelector('.camera img'); return c.width > 300 && Math.abs(c.width / c.height - i.naturalWidth / i.naturalHeight) < 0.02; })()`));
+      if (await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }).then(() => true, () => false)) { await until(`!document.querySelector('.camera canvas') && document.querySelector('.camera img').naturalWidth > 0`, 6000, 'the still picture').then(() => ok('it stops when less motion is switched on', true), (e) => ok('it stops when less motion is switched on', false, e.message)); await page.send('Emulation.setEmulatedMedia', { features: [] }); }
+      page.lost = (p) => p.includes('/near/'); await plainSeed({}); await page.load('', '?flat'); await sleep(1200); ok('without its distances it stands still', await js(`!document.querySelector('.camera canvas') && document.querySelector('.camera img').naturalWidth > 0`)); page.lost = '';
+    } else ok('without 3D graphics the picture stands still', await js(`!document.querySelector('.camera canvas') && document.querySelector('.camera img').naturalWidth > 0`));
+    for (const [w, h] of [[320, 256], [480, 237], [500, 400], [568, 320], [320, 568], [390, 844], [844, 390], [820, 1180], [1280, 800]]) { await page.size(w, h, w < 1000); await plainSeed({}); await page.load(''); const r = await js(`(() => { const b = [...document.querySelectorAll('.scene .btn')].map((x) => x.getBoundingClientRect()); return [b.every((x) => x.height >= 44 && x.bottom <= innerHeight && x.right <= innerWidth && x.left >= 0), document.querySelector('.says .on').getBoundingClientRect().top >= 0, document.documentElement.scrollWidth <= innerWidth].join(' '); })()`); ok(`${w}x${h}: a scene fits`, r === 'true true true', r); }
+
+    // The switch.
+    await page.seed(first(9)); await page.load('#profile'); await click('[data-story=""]'); ok('Story off is kept', await js(`JSON.parse(localStorage.getItem('cppquest.prefs.v1')).story === false && document.getElementById('pf-story').hidden`));
+    const left = async () => js(`document.querySelectorAll('.sayer, .strip, .view, .lanes, .tale, .lamp, .veil, .told').length`), rest = [];
+    for (const h of ['#home', '#world-2', '#play-2-2', '#play-1-1']) { await go(h); if (await left()) rest.push(h); } await runIt('int main() { return 0 }'); if (await left()) rest.push('a run'); await runIt(levelById('1-1').solution); if (await left()) rest.push('a clear');
+    ok('and nothing of the story is left', rest.length === 0, rest.join(' ')); await plainSeed({ 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false, story: false } }); await page.load(''); ok('nor a door at the first visit', await left() === 0);
+    await go('#profile'); await click('[data-story="1"]'); await go('#home'); ok('switched on it is back', await js(`!!document.querySelector('.lanes')`)); await page.key('Escape'); await sleep(200);
+    await page.seed({ ...first(3), [STORY]: { v: 1, seen: 'x', had: null, used: { wrong: 'y' }, fails: [] } }); await page.load('#play-1-1'); await page.key('Escape'); ok('a broken record does no harm', await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => !!m.react({ kind: 'wrong' }, window.__cq.LEVELS[0]))`));
+
+    // In a very small window the down arrow brings the rest of a sentence, and a key held too long on the last one does not open the scene again.
+    await page.size(320, 256, false); await plainSeed({ ...first(8), ...fresh }); await page.load('#profile'); await until(`!!document.querySelector('[data-scene="door"]')`, 9000, 'the list'); await js(`document.querySelector('[data-scene="door"]').focus()`); await page.key('Enter'); await until(`!!document.querySelector('.veil.scene')`, 5000, 'the scene'); await page.key('ArrowDown'); await sleep(120); ok('the down arrow scrolls a sentence that is cut off', await js(`document.querySelector('.says').scrollTop > 20`), await js(`document.querySelector('.says').scrollTop + ' of ' + document.querySelector('.says').scrollHeight`));
+    for (let i = 1; i < SCENES.door.lines.length; i++) await page.key('ArrowRight'); const space = (type, autoRepeat) => page.send('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32, ...(type === 'keyDown' ? { text: ' ', autoRepeat } : {}) }).catch(() => {});
+    await space('keyDown', false); await sleep(60); await space('keyDown', true); await space('keyUp'); await sleep(400); ok('Space held a moment too long closes the scene once', await gone());
+    // Two tabs.
+    await page.size(1280, 800, false); await plainSeed({ ...first(8), ...fresh }); await page.load('#world-2'); const two = await page.tab(), shown = await scene();
+    await two.size(1280, 800, false); await two.load('#home'); await two.js(`(() => { const p = JSON.parse(localStorage.getItem('cppquest.progress.v1')); p.levels['2-1'] = { cleared: true, stars: 3, at: 2 }; localStorage.setItem('cppquest.progress.v1', JSON.stringify(p)); return true; })()`); await sleep(400);
+    ok('progress in another tab leaves an open scene alone', shown === SCENES['start-2'].lines[0][1] && await scene() === shown, await scene()); await page.key('Escape'); await sleep(400); ok('and the page takes it in afterwards', await gone() && /1 of 8 cleared/.test(await text('.world .sechead')), await text('.world .sechead'));
+    await plainSeed({ ...first(8), ...fresh }); await page.load('#home'); await two.load('#world-2'); await two.key('Escape'); await sleep(250); await go('#world-2'); ok('a scene seen in one tab does not come in the other', await scene() === '');
+
+    // Without a network.
+    const pictures = (await import('node:fs')).readdirSync(join(ROOT, 'story/scenes')).filter((x) => x.endsWith('.webp')).length;
+    await page.seed(first(9)); await page.load('#home', '?offline'); await until(`navigator.serviceWorker.ready.then(() => caches.keys()).then((k) => k.some((x) => x.startsWith('cppquest-app-')))`, 30000, 'the offline copy'); await until(`caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-app-')))).then((c) => c.match('src/story.js')).then(Boolean)`, 20000, 'the files');
+    await until(`caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-pictures-')) || 'none')).then((c) => c.keys()).then((l) => l.length === ${Object.keys(PEOPLE).length + 4 + pictures + Object.values(SCENES).filter((x) => x.near).length})`, 20000, 'the pictures');
+    page.online = false; await page.load('#home', '?offline'); await until(`!!document.querySelector('#lanes.in')`, 15000, 'the lanes'); await go('#play-2-2'); await sleep(600); ok('offline: faces and pictures are there', await js(`document.querySelector('.task .face img').naturalWidth > 0`)); await go('#profile'); await click('[data-scene="door"]'); await until(`!!document.querySelector('.camera img.in')`, 9000, 'the picture'); ok('offline: scenes too', true); page.online = true;
+    // A new version of one picture: only that one is fetched again, and the rest stays.
+    ok('every picture is kept under its fingerprint', await js(`caches.open('cppquest-pictures-v1').then((c) => c.keys()).then((l) => l.every((r) => /[.]webp[?][0-9a-f]{8}$/.test(r.url)))`));
+    await js(`caches.open('cppquest-pictures-v1').then(async (c) => { const k = (await c.keys()).find((r) => r.url.includes('faces/mei')), r = await c.match(k); await c.delete(k); await c.put(k.url.replace(/[?].*/, '?00000000'), r); return true; })`); await page.load('#home', '?offline=2'); await until(`caches.open('cppquest-pictures-v1').then((c) => c.keys()).then((l) => l.filter((r) => r.url.includes('faces/mei')).length === 1 && !l.some((r) => r.url.endsWith('?00000000')))`, 15000, 'the new picture').then(() => ok('an old picture gives way to the new one', true), (e) => ok('an old picture gives way to the new one', false, e.message));
+    // An update that breaks off: the old pictures stay until the new ones are there.
+    const aged = `caches.open('cppquest-pictures-v1').then(async (c) => { for (const k of await c.keys()) { const r = await c.match(k); await c.delete(k); await c.put(k.url.replace(/[?].*/, '?00000000'), r); } return (await c.keys()).length; })`, ages = `caches.open('cppquest-pictures-v1').then((c) => c.keys()).then((l) => [l.length, l.filter((r) => r.url.endsWith('?00000000')).length].join(' '))`;
+    const all = await js(aged); page.online = false; await page.load('#home', '?offline=3'); await sleep(2500); ok('an update without a network takes no picture away', await js(ages) === `${all} ${all}`, await js(ages)); page.online = true;
+    page.lost = 'story/scenes/door.webp'; await page.load('#home', '?offline=4'); await until(`${ages}.then((x) => x === '${all} 1')`, 30000, 'the other new pictures').then(() => ok('one that does not arrive keeps its old one', true), async () => ok('one that does not arrive keeps its old one', false, await js(ages)));
+    page.lost = ''; await page.load('#home', '?offline=5'); await until(`${ages}.then((x) => x === '${all} 0')`, 20000, 'the last one').then(() => ok('and gets the new one at the next visit', true), async () => ok('and gets the new one at the next visit', false, await js(ages)));
+    // Story off: nothing of it is fetched for later.
+    await js(`navigator.serviceWorker.getRegistrations().then((l) => Promise.all(l.map((r) => r.unregister()))).then(() => caches.keys()).then((k) => Promise.all(k.filter((x) => /^cppquest-(app|pictures)/.test(x)).map((x) => caches.delete(x)))).then(() => true)`);
+    await page.seed({ ...first(9), 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false, story: false } }); await page.load('#home', '?offline'); await until(`caches.keys().then((k) => k.some((x) => x.startsWith('cppquest-app-')))`, 30000, 'the offline copy'); await sleep(1500); ok('Story off: no pictures are kept', !(await js(`caches.has('cppquest-pictures-v1')`))); await go('#profile'); await click('[data-story="1"]'); await until(`caches.has('cppquest-pictures-v1')`, 8000, 'the pictures').then(() => ok('and they come when it is switched on', true), (e) => ok('and they come when it is switched on', false, e.message));
+    // One picture does not arrive: the game is there offline all the same, and the next visit gets the picture.
+    await page.seed(first(9)); await js(`navigator.serviceWorker.getRegistrations().then((l) => Promise.all(l.map((r) => r.unregister()))).then(() => caches.keys()).then((k) => Promise.all(k.filter((x) => /^cppquest-(app|pictures)/.test(x)).map((x) => caches.delete(x)))).then(() => true)`);
+    const inShelf = (f) => `caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-pictures-')) || 'none')).then((c) => c.match('${f}', { ignoreSearch: true })).then(Boolean)`; page.lost = 'story/faces/kus.webp'; await page.load('#home', '?offline'); await until(inShelf('story/scenes/after-9.webp'), 30000, 'the other pictures'); ok('a lost picture does not stop the offline copy', await js(`caches.keys().then((k) => k.some((x) => x.startsWith('cppquest-app-')))`) && !(await js(inShelf('story/faces/kus.webp'))), await js(`caches.keys().then((k) => k.join(' '))`) + ' ' + await js(inShelf('story/faces/kus.webp')));
+    page.lost = ''; await page.load('#profile', '?offline=1'); await until(inShelf('story/faces/kus.webp'), 20000, 'the lost picture').catch(() => {}); ok('and the next visit gets it', await js(inShelf('story/faces/kus.webp')));
+  },
+
   async levels(from, to) {
     await page.size(390, 844, true);
     await page.seed(progress(from - 1));
@@ -828,7 +1030,7 @@ const PARTS = {
     await click('#stage'); await until(`/Start/.test((document.getElementById('s-go') || {}).textContent || '') && document.getElementById('s-note').hidden`, 90000, 'the stage'); await click('#s-go'); await sleep(6000);
     const [close, frames] = await js(`[window.__frames.filter((f) => f.some(([x, y], i) => f.some(([a, b], k) => k > i && a === x && Math.abs(b - y) < 30))).length, window.__frames.length]`); ok('coins above each other keep their distance', frames > 60 && close === 0, `${close} of ${frames} frames`); await click('[data-close]');
     // Whose is it.
-    await go('#profile'); ok('the profile page names the licences', /code: MIT\. Lessons: CC BY-NC 4\.0/.test(await text('.foot')), await text('.foot'));
+    await go('#profile'); ok('the profile page names the licences', /code: MIT\. Lessons and story: CC BY-NC 4\.0/.test(await text('.foot')), await text('.foot'));
     ok('the licence files are there', await js(`Promise.all(['LICENSE', 'LICENSE-LESSONS.md', 'engine/vendor/LICENSE-LLVM.txt', 'engine/vendor/LICENSE-wasi-libc.txt', 'engine/vendor/COPYRIGHTS.md'].map((f) => fetch(f).then((r) => r.ok))).then((l) => l.every(Boolean))`));
   },
 };
@@ -838,7 +1040,7 @@ try {
   const m = part.match(/^levels-(\d)-(\d)$/);
   if (m) await PARTS.levels(+m[1], +m[2]);
   else if (PARTS[part] && part !== 'levels') await PARTS[part]();
-  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again, rules, editor or trouble'); process.exitCode = 2; }
+  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again, rules, editor, story or trouble'); process.exitCode = 2; }
   ok('no errors in the page', page.errors.length === 0, page.errors.slice(0, 4).join(' || '));
 } catch (e) { ok('the test ran to its end', false, e.message); await page.shot('stopped').catch(() => {}); if (page.errors.length) console.log('page errors: ' + page.errors.slice(0, 4).join('\n')); }
 await page.close();

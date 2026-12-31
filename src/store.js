@@ -27,7 +27,7 @@ export const practice = Object.assign(freshPractice(), readKey(PRACTICE_KEY) || 
 for (const k of ['drills', 'probs', 'attempts', 'code', 'days', 'seen']) if (!isObj(practice[k])) practice[k] = {};
 if (!Array.isArray(practice.rounds)) practice.rounds = [];
 
-/* ---------- preferences and the code lab ---------- */
+/* ---------- preferences ---------- */
 export const PREFS_KEY = 'cppquest.prefs.v1';
 export const prefs = Object.assign({ v: 1, name: '', size: 13, sound: false }, readKey(PREFS_KEY) || {});
 // Saves the settings named here. Every other one may have changed in another tab, so the stored value wins.
@@ -35,6 +35,18 @@ export function savePrefs(...own) {
   for (const [k, v] of Object.entries(readKey(PREFS_KEY) || {})) if (!own.includes(k)) prefs[k] = v;
   return writeKey(PREFS_KEY, prefs);
 }
+/* ---------- the story: scenes seen, sentences heard, failed runs per mission ---------- */
+export const STORY_KEY = 'cppquest.story.v1';
+export const story = Object.assign({ v: 1, seen: {}, had: {}, used: {}, fails: {} }, readKey(STORY_KEY) || {});
+for (const k of ['seen', 'had', 'used', 'fails']) if (!isObj(story[k])) story[k] = {};
+// Takes in what another tab has shown.
+export function readStory() { const d = readKey(STORY_KEY); if (d) for (const k of ['seen', 'had']) if (isObj(d[k])) story[k] = { ...d[k], ...story[k] }; }
+export function saveStory() {
+  readStory();
+  return writeKey(STORY_KEY, story);
+}
+
+/* ---------- the code lab ---------- */
 export const LAB_KEY = 'cppquest.lab.v1';
 export const lab = Object.assign({ v: 1, programs: [], current: null }, readKey(LAB_KEY) || {});
 if (!Array.isArray(lab.programs)) lab.programs = [];
@@ -230,5 +242,5 @@ export function applyBackup(b) {
   return writeKey(PROGRESS_KEY, store) && writeKey(PRACTICE_KEY, practice) && savePrefs('name', 'watched', 'best') && writeKey(LAB_KEY, lab);
 }
 export function resetAll() {
-  for (const k of [PROGRESS_KEY, PRACTICE_KEY, PREFS_KEY, LAB_KEY]) { try { localStorage.removeItem(k); } catch (e) { /* blocked */ } }
+  for (const k of [PROGRESS_KEY, PRACTICE_KEY, PREFS_KEY, STORY_KEY, LAB_KEY]) { try { localStorage.removeItem(k); } catch (e) { /* blocked */ } }
 }
