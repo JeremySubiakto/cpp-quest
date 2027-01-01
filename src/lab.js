@@ -6,6 +6,7 @@ import { createEditor } from './editor.js';
 import { openWatch } from './watch.js';
 import { openStage } from './stage.js';
 import { plainRun } from './mission.js';
+import { tr } from './words.js';
 import { loadSamples } from './bank.js';
 import { show, appeared, subBar, onLeave, clearView, openDialog, focusOn, focusTitle } from './view.js';
 import { newId, addProgram } from './lab-store.js';
@@ -37,7 +38,7 @@ export function renderLab() {
     ${subBar('#practice', 'Practice', 'Code lab', `<button class="btn small ghost" type="button" id="l-list">${ic('list')}<span>Programs</span></button>`)}
     <main class="wrap mission-page lab-page">
       <section class="editor" aria-label="Code editor"><div class="etabs"><span class="etab">${ic('file')}<span id="l-name" class="cut">${esc(p.name)}</span></span><span class="sp"></span><button class="mini" id="stage" type="button">${ic('pad')}Play</button><button class="mini" id="watch" type="button">${ic('steps')}Watch</button><button class="mini" id="l-copy" type="button">${ic('copy')}<span>Copy</span></button></div><div id="ed"></div></section>
-      <section class="card output" aria-labelledby="h-out"><div class="own open"><label class="label" for="own-in">Input</label><textarea id="own-in" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="What cin reads">${esc(p.input || '')}</textarea></div><h2 class="eyebrow" id="h-out">Output</h2><div class="out" id="l-out"><p class="msg idle">Tap Run. Nothing is checked here; it is your page.</p></div><p class="sub">Want to play? Open Programs, pick a game, then tap Play.</p></section>
+      <section class="card output" aria-labelledby="h-out"><div class="own open"><label class="label" for="own-in">Input</label><textarea id="own-in" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="What cin reads">${esc(p.input || '')}</textarea></div><h2 class="eyebrow" id="h-out">Output</h2><div class="out" id="l-out"><p class="msg idle">${tr('Tap Run. There are no tests here, so you can write anything you like.')}</p></div><p class="sub">${tr('Want to play? Open Programs, pick a game, then tap Play.')}</p></section>
       <div class="actions"><button class="btn primary" id="run" type="button">${ic('play')}Run<span class="kbd">${MOD} Enter</span></button></div>
     </main>
   </section>`, 'Code lab');
@@ -57,8 +58,8 @@ export function renderLab() {
     btn.setAttribute('aria-disabled', 'true');
     if (timer) keep(); // only what was typed here: another tab may have a newer version
     ed.error(null);
-    const off = Engine.on((state, progress) => { if (state === 'loading' && out.isConnected) out.innerHTML = `<p class="msg">Getting the compiler · ${Math.round(progress * 100)}%</p>`; else if (state === 'ready' && out.isConnected) out.innerHTML = '<p class="msg">Running…</p>'; });
-    out.innerHTML = '<p class="msg">Running…</p>';
+    const off = Engine.on((state, progress) => { if (state === 'loading' && out.isConnected) out.innerHTML = `<p class="msg">${tr('Getting the compiler')} · ${Math.round(progress * 100)}%</p>`; else if (state === 'ready' && out.isConnected) out.innerHTML = `<p class="msg">${tr('Running…')}</p>`; });
+    out.innerHTML = `<p class="msg">${tr('Running…')}</p>`;
     const see = () => { if (narrow()) out.scrollIntoView({ behavior: scrollMotion(), block: 'nearest' }); };
     see();
     const code = ed.value, alive = () => document.body.contains(btn);
@@ -70,16 +71,16 @@ export function renderLab() {
     out.innerHTML = plainRun(r, code, '', true);
     see();
     const line = out.querySelector('.msg b');
-    if (line && /^Line (\d+)/.test(line.textContent)) ed.error(+line.textContent.match(/\d+/)[0]);
+    if (line && /^\S+ \d+:/.test(line.textContent)) ed.error(+line.textContent.match(/\d+/)[0]); // "Line 5:", in either language
     say([...out.children].filter((x) => x.tagName !== 'DETAILS').map((x) => x.textContent.trim()).join('. ').slice(0, 300));
   }
   $('run').addEventListener('click', run);
   $('watch').addEventListener('click', () => openWatch({ code: ed.value, input: $('own-in').value.replace(/\n*$/, '\n'), title: p.name }));
   $('stage').addEventListener('click', () => {
     if (/['"][LRUD]['"]/.test(ed.value)) openStage({ code: ed.value, title: p.name, id: 'lab-' + p.id });
-    else toast('This program is not a game: it does not read the keys L and R. Open Programs, pick a game, then tap Play.');
+    else toast(tr('This program is not a game: it does not read the keys L and R. Open Programs, pick a game, then tap Play.'));
   });
-  $('l-copy').addEventListener('click', async () => toast((await copyText(ed.value)) ? 'Copied.' : 'Copying is not allowed here. Select the text instead.'));
+  $('l-copy').addEventListener('click', async () => toast((await copyText(ed.value)) ? tr('Copied.') : tr('Copying is not allowed here. Select the text instead.')));
   $('l-list').addEventListener('click', () => { if (timer) keep(); else readLab(); openPrograms(); });
   const warm = setTimeout(() => { Engine.ensure(); Engine.warm(ed.value, COMPILE_ARGS); }, 400);
   onLeave(() => clearTimeout(warm));
@@ -102,7 +103,7 @@ async function openPrograms() {
         b.className = 'btn small ghost armed';
         b.textContent = 'Delete?';
         b.setAttribute('aria-label', ask);
-        say(ask + '.');
+        say(ask + '.', 'en');
         setTimeout(() => { delete b.dataset.armed; b.className = 'iconbtn'; b.innerHTML = icon; b.setAttribute('aria-label', name); }, 10000);
         return;
       }
@@ -110,7 +111,7 @@ async function openPrograms() {
       dropProgram(b.dataset.del);
       if (was) lab.current = null;
       saveLab();
-      if (was) go(); else { mine(); focusOn(el.querySelector('h2')); say('Deleted.'); }
+      if (was) go(); else { mine(); focusOn(el.querySelector('h2')); say('Deleted.', 'en'); }
     }));
   }
   mine();

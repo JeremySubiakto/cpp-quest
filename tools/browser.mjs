@@ -40,6 +40,7 @@ export async function open({ root = ROOT, keep = null, shots = null } = {}) {
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', ...(process.env.GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu']), '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const stop = () => { try { chrome.kill('SIGKILL'); } catch (e) { /* gone */ } };
   process.on('exit', stop);
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => process.exit(1)); // a stopped test takes its browser with it
   const wsUrl = await new Promise((ok, no) => { let b = ''; const t = setTimeout(() => no(new Error('Chrome did not start')), 30000); chrome.stderr.on('data', (d) => { b += d; const m = b.match(/DevTools listening on (ws:\/\/\S+)/); if (m) { clearTimeout(t); ok(m[1]); } }); });
   const control = (path, method = 'GET') => fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/${path}`, { method, signal: AbortSignal.timeout(20000) }).then((r) => r.json()); // a browser that froze at its start must not block the tests
   const close = async () => { stop(); server.close(); await sleep(150); if (!keep) await rm(profile, { recursive: true, force: true }).catch(() => {}); };
@@ -70,7 +71,12 @@ async function attach(address, { base, seen, shots }) {
   return {
     base, js, until, send, errors, size, seen,
     async load(hash = '', query = '') { await send('Page.navigate', { url: `${base}index.html${query}${hash}` }); await sleep(120); await until("document.readyState === 'complete' && !!document.querySelector('#app > section')", 20000, 'the first screen'); },
-    async seed(data) { await send('Page.navigate', { url: base + 'seed' }); await sleep(80); await js(`(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('cppquest.')) localStorage.removeItem(k); for (const [k, v] of Object.entries(${JSON.stringify(data || {})})) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; })()`); },
+    // The game starts in Indonesian. The tests compare English sentences, so they choose English, except with lang = ''.
+    async seed(data, lang = 'en') {
+      const prefs = 'cppquest.prefs.v1', own = (data || {})[prefs];
+      if (lang && typeof own !== 'string') data = { ...data, [prefs]: { v: 1, name: '', size: 13, sound: false, lang, ...own } };
+      await send('Page.navigate', { url: base + 'seed' }); await sleep(80); await js(`(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('cppquest.')) localStorage.removeItem(k); for (const [k, v] of Object.entries(${JSON.stringify(data || {})})) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; })()`);
+    },
     async go(hash, ready) { await js(`location.hash = ${JSON.stringify(hash)}; true`); await until(ready || `location.hash === ${JSON.stringify(hash)} && !!document.querySelector('#app > section')`, 15000, hash); await sleep(60); },
     async shot(name, full) { if (!shots) return; let clip; if (full) clip = { x: 0, y: 0, width: await js('innerWidth'), height: Math.min(await js('Math.ceil(document.documentElement.scrollHeight)'), 9000), scale: 1 }; const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!clip, ...(clip ? { clip } : {}) }); await writeFile(join(shots, name + '.png'), Buffer.from(r.result.data, 'base64')); },
     // Signs go without a key code: the number of # or . would mean another key.

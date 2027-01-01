@@ -24,6 +24,7 @@ export function createEditor(root, { code = '', label = 'Your C++ code', onInput
     const lines = highlightLines(ta.value);
     curLine = lineOfCaret();
     hl.innerHTML = lines.map((l, i) => `<span class="line${errLine === i + 1 ? ' err' : ''}${curLine === i + 1 ? ' cur' : ''}">${l || ' '}</span>`).join('');
+    gutter.classList.toggle('wide', lines.length > 99);
     gutter.innerHTML = lines.map((_, i) => `<span class="${errLine === i + 1 ? 'err' : ''}${curLine === i + 1 ? ' cur' : ''}">${i + 1}</span>`).join('');
     paintPair();
   }

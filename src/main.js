@@ -14,16 +14,20 @@ import { renderProfile, applyPrefs } from './profile.js';
 import { loadBank } from './bank.js';
 import { roundFor } from './round.js';
 import { keepPictures, showDue, finishHome } from './story.js';
+import { tr, missed } from './words.js';
+import { useWords, newWords } from './lang.js';
 
+let ready = false; // the words of the page are there
 let routed = false;
 let turn = 0;
 let here = null;
 let stale = false; // another tab changed something while a panel or a scene was open
 const tops = {}; // how far down each screen was, for Back
-async function problem(id) { try { return (await loadBank()).problemById.get(id) || null; } catch (e) { toast('The practice problems could not be loaded. Check the connection.'); return null; } }
-const lockedText = () => { const next = nextLevel(); return next ? `That level is locked for now. Next up: ${next.title} (World ${next.world.n}, level ${next.index + 1}).` : 'That level is locked for now.'; };
+async function problem(id) { try { return (await loadBank()).problemById.get(id) || null; } catch (e) { toast('The practice problems could not be loaded. Check the connection.', false, 'en'); return null; } }
+const lockedText = () => { const next = nextLevel(); return next ? tr`That level is locked for now. Next up: ${next.title} (World ${next.world.n}, level ${next.index + 1}).` : tr('That level is locked for now.'); };
 
 async function route() {
+  if (!ready) return;
   stale = false;
   clearView();
   hideKeys();
@@ -48,7 +52,7 @@ async function route() {
     if (mine !== turn) return;
     if (!p) { location.replace('#practice'); return; }
     if (m[1] === 'solve') {
-      if (!learned(p.after) && !roundFor(p.id)) { const lv = byId.get(p.after); toast(`That problem opens after World ${lv.world.n}, level ${lv.index + 1}.`); location.replace(`#topic-${p.topic}`); return; }
+      if (!learned(p.after) && !roundFor(p.id)) { const lv = byId.get(p.after); toast(`That problem opens after World ${lv.world.n}, level ${lv.index + 1}.`, false, 'en'); location.replace(`#topic-${p.topic}`); return; }
       renderPlay(p);
     } else {
       if (!isDone(p)) { location.replace(`#solve-${p.id}`); return; }
@@ -79,14 +83,18 @@ applyPrefs();
 let stepping = !!(history.state && history.state.sheet); // a reload closed the panel: its step goes too
 if (stepping) history.back();
 window.addEventListener('hashchange', route);
-window.addEventListener('popstate', () => { closeDialog(true); if (stepping) { stepping = false; scenes(); } else if (stale) redraw(); });
+window.addEventListener('popstate', () => { closeDialog(true); if (stepping) { stepping = false; if (routed) scenes(); } else if (stale) redraw(); });
 window.addEventListener('scroll', () => { if (here !== null && here === location.hash.slice(1)) tops[here] = window.scrollY; }, { passive: true });
-if ($('start')) $('start').remove(); // the sentence in index.html for a game that has not started
 // Another tab cleared something: draw the map or a list again, but never a page someone is typing in.
 // With a panel or a scene open it waits until that is closed.
 const redraw = () => { stale = dialogOpen(); if (!stale && !/^(?:play|solve|lab|today|more|drills|round)/.test(location.hash.slice(1))) route(); };
 onOtherTab(redraw);
-route();
+useWords().then((ok) => {
+  ready = true;
+  for (const id of ['soon', 'start']) if ($(id)) $(id).remove(); // the sentences in index.html for a game that has not started
+  route();
+  if (ok && newWords()) toast(tr('Lessons and story are in Indonesian now. You can switch to English in Profile.'));
+});
 
 // Offline play on the public site: sw.js keeps a copy of the pages. The compiler keeps itself (engine/worker.js).
 if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) {
@@ -95,4 +103,4 @@ if ('serviceWorker' in navigator && (/\.github\.io$/.test(location.hostname) || 
 }
 
 // For automated checks only: lets a test runner see the store and the engine.
-window.__cq = { store, practice, WORLDS, LEVELS: [...byId.values()], explain, TRAPS, loadBank, ...engine };
+window.__cq = { missed, store, practice, WORLDS, LEVELS: [...byId.values()], explain, TRAPS, loadBank, ...engine };

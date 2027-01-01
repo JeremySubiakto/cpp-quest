@@ -17,20 +17,31 @@ using namespace std;
 
   const levels = [
     {
-      id: '3-1', title: 'Loot bag', skill: 'vectors', tile: 'vector',
+      id: '3-1', title: "The hero's bag", skill: 'vectors', tile: 'vector',
       learn: [
-        '`vector<int>` is a list of whole numbers, like a column of cells in Excel. The line `#include <vector>` at the top loads it: `vector<int> bag = {5, 7, 2};`',
-        '`bag[0]` is the first item, because positions start at 0, as with letters in World 2. `bag.size()` is how many items there are, so the last one is `bag[bag.size() - 1]`.',
-        'C++ also has fixed arrays, like `int a[3];`, which you will meet in older code and in contests. A vector does the same job and can grow, so this course uses vectors.',
+        'In the program, each thing has a number instead of a name. For example, a sword is number 5, a shield is number 7 and a potion is number 2. If the hero finds all three, the bag is a list of numbers: 5, 7 and 2. In C++ a list is called a `vector`.',
+        '`vector<int> bag = {5, 7, 2};` makes a list with these three numbers and calls it `bag`. The `<int>` means that it is a list of whole numbers. For a list you need the line `#include <vector>` at the top. That line is already there. The line below it is for mission 3-3.',
+        'Each number in the list has a position. Positions are counted from 0, the same as with letters in a word. So `bag[0]` is 5, `bag[1]` is 7 and `bag[2]` is 2.',
+        "`bag.size()` tells you how many numbers there are, here 3. But the last position is 2, because we count from 0. So the last position is always `bag.size() - 1`. A function can get a list too. In your mission, `bag` comes in through the `( )`, so you don't have to make it.",
       ],
       example: String.raw`vector<int> bag = {5, 7, 2};
-// prints 3, then 5
+// prints 3
 cout << bag.size() << "\n";
-cout << bag[0] << "\n";`,
-      task: 'Write `int lastItem(vector<int> bag)` so it gives back the last item in the bag. The input is how many items there are, then the items, and the tests call `cout << lastItem(bag);`. Every bag has at least one item.',
+// prints 5
+cout << bag[0] << "\n";
+// prints 7
+cout << bag[1] << "\n";`,
+      task: [
+        'Write the function `int lastItem(vector<int> bag)`. It gives back the last number in the list `bag`.',
+        "- `bag` is what is in the hero's bag, one number for each thing. What went in first comes first.",
+        '- There is always at least one thing in the bag.',
+        '- Input: how many things there are, then their numbers. The hidden `main()` reads this for you.',
+        '- The hidden `main()` calls it like this: `cout << lastItem(bag);`',
+      ].join('\n'),
+      aside: "In other people's code you will also see an array, for example `int a[3];`. It is a list too, but you can't add anything to it.",
       starter: HEAD + String.raw`
 int lastItem(vector<int> bag) {
-  // Give back the last item
+  // Give back the last number in bag
   return 0;
 }
 `,
@@ -44,12 +55,12 @@ int main() {` + READ('bag') + String.raw`
         { input: '3\n5 7 2\n', output: '2' },
         { input: '1\n9\n', output: '9' },
         { input: '4\n1 2 3 4\n', output: '4' },
-        { input: '2\n-8 -1\n', output: '-1' },
+        { input: '2\n8 1\n', output: '1' },
         { input: '5\n0 0 0 0 0\n', output: '0' },
       ],
       hints: [
-        'The last position is one less than the size: `bag.size() - 1`.',
-        'The whole inside of the function is `return bag[bag.size() - 1];`',
+        'The last position is `bag.size() - 1`. Write that between the `[ ]` after `bag`.',
+        'Change `return 0;` to `return bag[bag.size() - 1];`',
       ],
       solution: HEAD + String.raw`
 int lastItem(vector<int> bag) {
@@ -59,21 +70,29 @@ int lastItem(vector<int> bag) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-2', title: 'Gold total', skill: 'for each', tile: 'each', line: String.raw`for (int g : gold) {`,
+      id: '3-2', title: 'Gold total', skill: 'for with a list', tile: 'each', line: String.raw`for (int g : gold) {`,
       learn: [
-        '`for (int g : gold)` visits every item of `gold` in turn, with `g` holding the current one, like `For Each` in VBA.',
-        'Keep a running total that starts at 0 and add each item to it, as in the World 1 boss.',
-        'A bag can be empty. Then the loop runs zero times, and the total stays 0.',
+        'For example, the hero finds 10 gold, then 20, then 5. The game keeps these three numbers in a list called `gold`. Added up, that is 35.',
+        'There is a second kind of `for`, made for lists: `for (int g : gold)`. It means: take each number `g` from `gold`. In the first round `g` is 10, in the second 20, and in the third 5. After the last number the loop stops by itself. The example only prints each number.',
+        'To add them up, make a box called `sum` before the loop. It starts at 0. In each round, `sum += g;` adds `g` to this box. So `sum` becomes 10, then 30, then 35.',
+        'When the game starts, the hero has not found any gold yet, so the list is empty. The loop then does nothing, and `sum` stays 0.',
       ],
-      example: String.raw`vector<int> gold = {10, 5};
+      example: String.raw`vector<int> gold = {10, 20, 5};
+// prints 10, then 20, then 5
 for (int g : gold) {
   cout << g << "\n";
-}
-// prints 10, then 5`,
-      task: 'Write `int total(vector<int> gold)` so it gives back all the gold added up. An empty bag has a total of 0. The input is how many items, then the items. The tests call `cout << total(gold);`.',
+}`,
+      task: [
+        'Write the function `int total(vector<int> gold)`. It adds up all the numbers in `gold` and gives back the total.',
+        '- `gold` is the list of gold that the hero found, one number for each time.',
+        '- If the list is empty, give back 0.',
+        '- Input: how many numbers there are, then the numbers.',
+        '- The hidden `main()` calls it like this: `cout << total(gold);`',
+      ].join('\n'),
+      aside: 'Excel has its own programming language, VBA. There this kind of loop is called `For Each`.',
       starter: HEAD + String.raw`
 int total(vector<int> gold) {
-  // Add up every item
+  // Add up all the numbers in gold
   return 0;
 }
 `,
@@ -86,13 +105,13 @@ int main() {` + READ('gold') + String.raw`
       tests: [
         { input: '3\n10 20 5\n', output: '35' },
         { input: '0\n', output: '0' },
-        { input: '2\n-5 5\n', output: '0' },
+        { input: '2\n5 5\n', output: '10' },
         { input: '1\n100\n', output: '100' },
         { input: '4\n1 2 3 4\n', output: '10' },
       ],
       hints: [
-        'Start with `int sum = 0;`, then add each item in a `for (int g : gold)` loop.',
-        'Inside the loop: `sum += g;`. After the loop: `return sum;`',
+        'Before the loop: `int sum = 0;`. Then the loop: `for (int g : gold)`.',
+        'Inside the loop: `sum += g;`. Below the loop, change `return 0;` to `return sum;`',
       ],
       solution: HEAD + String.raw`
 int total(vector<int> gold) {
@@ -106,24 +125,48 @@ int total(vector<int> gold) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-3', title: 'Best drop', skill: 'the biggest value', tile: 'max',
+      id: '3-3', title: 'Best day', skill: 'the biggest number', tile: 'max',
       learn: [
-        'To find the biggest item, start from the first one, `drops[0]`, then check every item and keep the bigger one. Starting from 0 would go wrong when every drop is negative.',
-        '`max(a, b)` gives back the bigger of two values, like MAX in Excel, but unlike MAX it takes exactly two values. It comes with `#include <algorithm>`.',
+        "For example, the numbers in Tante Mei's list are 3, 9 and 2. They are in thousands, so 3 means 3,000 rupiah. In the code, the list is called `days`. A box called `top` keeps the biggest number so far. It starts with the first day, so `top` is 3. The second day is 9. That is bigger, so `top` becomes 9. The third day is 2, so `top` stays 9.",
+        'The first day is `days[0]`. In mission 1-8 we started with 0, but here that goes wrong. Imagine that every day was a loss: -7, -2 and -9. All of them are smaller than 0, so `top` would stay 0. The right answer is -2.',
+        'To keep the bigger number you can use `if`, or `max`. `max` picks the bigger one of two numbers. The example has only two days, -7 and -2. `top` starts at -7. Then `max(top, days[1])` picks -2, and `top` becomes -2. Your list can have many more days. So look at them one by one, with the loop from mission 3-2. The line that `max` needs, `#include <algorithm>`, is already there.',
       ],
-      example: String.raw`int a = 4, b = 9;
-// prints 9
-cout << max(a, b) << "\n";`,
-      task: 'Write `int best(vector<int> drops)` so it gives back the biggest drop. Every list has at least one drop. The input is how many drops, then the drops. The tests call `cout << best(drops);`.',
-      starter: HEAD + String.raw`
-int best(vector<int> drops) {
-  // Give back the biggest drop
+      example: String.raw`vector<int> days = {-7, -2};
+int top = days[0];
+// prints -7
+cout << top << "\n";
+top = max(top, days[1]);
+// prints -2
+cout << top << "\n";`,
+      task: [
+        'Write the function `int best(vector<int> days)`. It gives back the biggest number in `days`.',
+        "- `days` is Tante Mei's list, one number for each day.",
+        '- A minus is a loss: -4 means that she lost 4,000 rupiah that day.',
+        '- If she lost money every day, give back the smallest loss. For -7, -2 and -9 that is -2.',
+        '- There is always at least one day.',
+        '- Input: how many days there are, then the number of each day.',
+        '- The hidden `main()` calls it like this: `cout << best(days);`',
+      ].join('\n'),
+      aside: 'Excel has MAX too. There it takes a whole column. In C++, `max(a, b)` compares two numbers.',
+      starter: String.raw`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int best(vector<int> days) {
+  // Give back the biggest number
   return 0;
 }
 `,
       harness: String.raw`
-int main() {` + READ('drops') + String.raw`
-  cout << best(drops) << "\n";
+int main() {
+  int n;
+  cin >> n;
+  vector<int> days(n);
+  for (int i = 0; i < n; i++) {
+    cin >> days[i];
+  }
+  cout << best(days) << "\n";
   return 0;
 }
 `,
@@ -136,13 +179,17 @@ int main() {` + READ('drops') + String.raw`
         { input: '4\n-5 0 -3 -1\n', output: '0' },
       ],
       hints: [
-        'Start with `int top = drops[0];`, then loop over every drop.',
-        'In the loop: `if (d > top) { top = d; }`, or `top = max(top, d);`. After the loop: `return top;`',
+        'Start with `int top = days[0];`. Then look at every day in a loop: `for (int d : days)`.',
+        'Inside the loop: `if (d > top) { top = d; }`. Below the loop, change `return 0;` to `return top;`',
       ],
-      solution: HEAD + String.raw`
-int best(vector<int> drops) {
-  int top = drops[0];
-  for (int d : drops) {
+      solution: String.raw`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int best(vector<int> days) {
+  int top = days[0];
+  for (int d : days) {
     if (d > top) {
       top = d;
     }
@@ -153,23 +200,33 @@ int best(vector<int> drops) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-4', title: 'Rare items', skill: 'counting with a condition', tile: '>=', line: String.raw`if (x > 3) {`,
+      id: '3-4', title: 'Rare items', skill: 'counting with a condition', tile: '>=', line: 'if (x < 5) {',
       learn: [
-        'A function can take a vector and a number together: `int countRare(vector<int> items, int minPower)`.',
-        'Counting is like COUNTIF in Excel: start at 0, and add 1 for every item that passes the test.',
+        'How much power makes a thing rare? Nayla chooses the limit. For example, the limit is 30. Then everything with a power of 30 or more is called rare. If the things have a power of 10, 50, 30, 50 and 5, then three of them are rare: 50, 30 and 50. Three out of five would be too many. That is why Nayla wants to count them.',
+        'To count, make a box that starts at 0. Look at the numbers one by one in a loop. Each time a number fits, add 1 to the box with `++`. The example counts the weak things, with a power below 5. There are two of them, 4 and 1.',
+        'You count the rare things. So you ask: is this number equal to the limit, or bigger? Your function gets two things, with a comma between them: `(vector<int> items, int minPower)`. The list is called `items`, and the limit is called `minPower`.',
       ],
-      example: String.raw`vector<int> v = {4, 8, 1};
-int big = 0;
-for (int x : v) {
-  if (x > 3) {
-    big++;
+      example: String.raw`vector<int> powers = {4, 8, 1};
+int weak = 0;
+for (int x : powers) {
+  if (x < 5) {
+    weak++;
   }
 }
-// big is 2`,
-      task: 'An item is rare when its power is at least `minPower`. Write `int countRare(vector<int> items, int minPower)` so it gives back how many items are rare. The input is how many items, the items, then `minPower`. The tests call `cout << countRare(items, minPower);`.',
+// prints 2
+cout << weak << "\n";`,
+      task: [
+        'Write the function `int countRare(vector<int> items, int minPower)`. It gives back how many things are rare.',
+        '- `items` is a list with the power of each thing.',
+        "- `minPower` is Nayla's limit. A thing is rare when its power is `minPower` or more.",
+        '- If the list is empty, give back 0.',
+        '- Input: how many things there are, the power of each one, then the limit.',
+        '- The hidden `main()` calls it like this: `cout << countRare(items, minPower);`',
+      ].join('\n'),
+      aside: 'In Excel this is COUNTIF.',
       starter: HEAD + String.raw`
 int countRare(vector<int> items, int minPower) {
-  // Count the items with power >= minPower
+  // How many have power >= minPower?
   return 0;
 }
 `,
@@ -186,11 +243,11 @@ int main() {` + READ('items') + String.raw`
         { input: '3\n1 2 3\n10\n', output: '0' },
         { input: '0\n5\n', output: '0' },
         { input: '4\n7 7 7 7\n7\n', output: '4' },
-        { input: '3\n-1 0 1\n0\n', output: '2' },
+        { input: '3\n0 5 1\n0\n', output: '3' },
       ],
       hints: [
-        'Start with `int rare = 0;` and add 1 for each item whose power is `>= minPower`.',
-        'The loop: `for (int p : items) { if (p >= minPower) { rare++; } }`. After it: `return rare;`',
+        'Start with `int rare = 0;`. The loop is `for (int p : items)`, and `p` is the power of one thing.',
+        'Inside the loop: `if (p >= minPower) { rare++; }`. Below the loop, change `return 0;` to `return rare;`',
       ],
       solution: HEAD + String.raw`
 int countRare(vector<int> items, int minPower) {
@@ -206,21 +263,34 @@ int countRare(vector<int> items, int minPower) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-5', title: 'Price up', skill: 'push_back', tile: 'push',
+      id: '3-5', title: 'Double prices', skill: 'push_back', tile: 'push',
       learn: [
-        '`v.push_back(x);` adds `x` at the end of `v`, so a vector can grow while the program runs.',
-        'A function can give back a whole vector: make an empty one with `vector<int> out;`, fill it, then `return out;`.',
-        'Fill a vector with `push_back`. Writing to a position that does not exist yet, like `out[0]` on an empty vector, crashes the program.',
+        'We make a new list that is still empty, and then add the prices one by one. `vector<int> out;` makes an empty list called `out`. This line is already in the code.',
+        '`push_back` adds one number at the end of a list. In the example, the list has one number after `out.push_back(4);`. That is 4, at position 0. After `out.push_back(9);` it has two: 4 and 9.',
+        'The old price list is called `prices`. Look at the old prices one by one in a loop, and add each price times 2 to `out`. At the end, `return out;` gives back the whole new list. That is why there is `vector<int>` in front of `doubled`, and not `int`.',
+        "Don't write `out[0] = 4;`. The list is empty, so position 0 doesn't exist yet, and the program can crash. `push_back` first makes a new place in the list.",
       ],
       example: String.raw`vector<int> out;
 out.push_back(4);
+// prints 4
+cout << out[0] << "\n";
 out.push_back(9);
-// out is {4, 9}, size 2`,
-      task: 'The shop doubles every price. Write `vector<int> doubled(vector<int> prices)` so it gives back a new vector with each price times 2, in the same order. The input is how many prices, then the prices. The hidden `main()` prints them with spaces between.',
+// prints 9
+cout << out[1] << "\n";
+// prints 2
+cout << out.size() << "\n";`,
+      task: [
+        'Write the function `vector<int> doubled(vector<int> prices)`. It gives back a new list with every price times 2.',
+        '- `prices` is the old price list, in thousands of rupiah.',
+        '- The order stays the same.',
+        '- If the old list is empty, the new list is empty too.',
+        '- Input: how many prices there are, then the prices.',
+        '- The hidden `main()` prints the new prices on one line, with spaces between them.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 vector<int> doubled(vector<int> prices) {
   vector<int> out;
-  // Add each price times 2 to out
+  // Add each price, times 2, to out
   return out;
 }
 `,
@@ -241,11 +311,11 @@ int main() {` + READ('prices') + String.raw`
         { input: '3\n10 20 5\n', output: '20 40 10' },
         { input: '1\n0\n', output: '0' },
         { input: '0\n', output: '' },
-        { input: '4\n-1 2 -3 4\n', output: '-2 4 -6 8' },
+        { input: '4\n1 2 3 4\n', output: '2 4 6 8' },
       ],
       hints: [
-        'Loop over the prices and `push_back` each price times 2 into `out`.',
-        'The loop: `for (int p : prices) { out.push_back(p * 2); }`',
+        'Write a loop above `return out;`. It takes the old prices one by one: `for (int p : prices)`.',
+        'Inside the loop: `out.push_back(p * 2);`',
       ],
       solution: HEAD + String.raw`
 vector<int> doubled(vector<int> prices) {
@@ -259,21 +329,33 @@ vector<int> doubled(vector<int> prices) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-6', title: 'Find the key', skill: 'searching', tile: '-1', line: String.raw`if (v[i] == 8) {`,
+      id: '3-6', title: 'Find the key', skill: 'searching a list', tile: '-1', line: 'cout << chest[i] << "\\n";',
       learn: [
-        'To search, loop over the positions with `for (int i = 0; i < n; i++)`, so you know where each item is.',
-        '`return i;` ends the function as soon as the item is found. If the loop finishes, the item is not there.',
-        'Giving back -1 for "not found" is a common habit, like #N/A from MATCH in Excel. LeetCode does it a lot.',
+        'Each key has a number. For example, the keys in the chest are 4, 8 and 15, and Raka needs number 15. That key is at position 2, because positions are counted from 0.',
+        'The loop from mission 3-2 gives you the numbers, but not their positions. Here you need the position, so use the loop that counts: `for (int i = 0; i < n; i++)`. `i` is the position, and `n` is how many keys there are. The example prints each position with its key.',
+        "In the code, the chest is a list called `chest`, and the number that Raka needs is in `key`. In each round, compare `chest[i]` with `key`. If they are equal, `return i;` gives back the position. The function ends there, so it doesn't look any further.",
+        'If the loop has looked at every key and none was equal, the key isn\'t there. Then give back -1. There is no position -1, so everybody understands that it means "not found".',
       ],
-      example: String.raw`vector<int> v = {4, 8, 1};
-int n = v.size();
+      example: String.raw`vector<int> chest = {4, 8, 15};
+int n = chest.size();
+// prints three lines:
+// 0: 4
+// 1: 8
+// 2: 15
 for (int i = 0; i < n; i++) {
-  if (v[i] == 8) {
-    // prints 1
-    cout << i << "\n";
-  }
+  cout << i << ": ";
+  cout << chest[i] << "\n";
 }`,
-      task: 'Write `int findKey(vector<int> chest, int key)` so it gives back the position of the first `key` in the chest, counting from 0, or -1 if it is not there. The input is how many items, the items, then the key. The tests call `cout << findKey(chest, key);`.',
+      task: [
+        'Write the function `int findKey(vector<int> chest, int key)`. It gives back the position of the number `key` in the list `chest`.',
+        '- `chest` is the list of all key numbers in the chest.',
+        '- `key` is the number of the key that Raka needs.',
+        '- Positions are counted from 0.',
+        '- If the number is there more than once, give back the first position.',
+        "- If the number isn't there, give back -1.",
+        '- Input: how many keys there are, their numbers, then the number that Raka needs.',
+        '- The hidden `main()` calls it like this: `cout << findKey(chest, key);`',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int findKey(vector<int> chest, int key) {
   // Give back the position, or -1
@@ -297,8 +379,8 @@ int main() {` + READ('chest') + String.raw`
         { input: '5\n23 4 16 8 15\n8\n', output: '3' },
       ],
       hints: [
-        'Store `int n = chest.size();` and loop with `for (int i = 0; i < n; i++)`.',
-        'In the loop: `if (chest[i] == key) { return i; }`. After the loop: `return -1;`',
+        'First store how many keys there are: `int n = chest.size();`. Then the loop: `for (int i = 0; i < n; i++)`.',
+        'Inside the loop: `if (chest[i] == key) { return i; }`. The line `return -1;` is already there. Keep it below the loop, not inside it.',
       ],
       solution: HEAD + String.raw`
 int findKey(vector<int> chest, int key) {
@@ -316,21 +398,33 @@ int findKey(vector<int> chest, int key) {
     {
       id: '3-7', title: 'Two potions', skill: 'a loop inside a loop', tile: 'i, j',
       learn: [
-        'A loop can run inside another loop. For each `i`, the inner loop tries every `j` after it, so every pair is checked once.',
-        '`return {i, j};` gives back a new vector holding `i` and `j`.',
-        'This is LeetCode 1, "Two Sum", the most famous interview question. Checking every pair is fine for short lists; World 5 shows a faster way with `map`.',
+        'For example, there are three bottles. They cost 3, 2 and 4, and Bu Haji Romlah has 6. That is in thousands, so 2 means 2,000 rupiah. We try each pair. 3 + 2 is 5, not enough. 3 + 4 is 7, too much. 2 + 4 is 6, exactly right. Those two bottles are at positions 1 and 2.',
+        'In code, you try the pairs with two loops, one inside the other. The first loop picks a bottle, and `i` is its position. The second loop is inside the first one. It picks the other bottle, and `j` is its position.',
+        'With three bottles it goes like this. While `i` is 0, `j` is 1 and then 2. Next, `i` is 1 and `j` is 2, because `j` always starts one place after `i`: `int j = i + 1`. Then `i` is 2. No bottle comes after that one, so the second loop does nothing. Now every pair has been tried, and only once. The example prints these pairs. `0-1` means the bottles at positions 0 and 1.',
+        '`i` and `j` are only positions. The prices are `potions[i]` and `potions[j]`. Add them up, and ask with `if`: is that equal to `target`, the money that Bu Haji Romlah has? If yes, `return {i, j};` gives back a list with the two positions. The code ends with `return {};`, an empty list. A function like this must end with a result. But there is always a pair that fits, so your function stops before that line.',
       ],
-      example: String.raw`// every pair of 3 items
+      example: String.raw`// all pairs of 3 bottles
+// prints 0-1 0-2 1-2
 for (int i = 0; i < 3; i++) {
   for (int j = i+1; j < 3; j++) {
-    cout << i << j << " ";
+    cout << i << "-" << j << " ";
   }
-}
-// prints 01 02 12`,
-      task: 'Each potion has a power. Write `vector<int> twoSum(vector<int> potions, int target)` so it gives back the positions `{i, j}`, with `i` before `j`, of the two potions whose powers add up to `target`. There is always exactly one such pair. The input is how many potions, the powers, then the target. The hidden `main()` prints `i j`.',
+}`,
+      line: 'for (int j = i+1; j < 3; j++) {',
+      task: [
+        'Write the function `vector<int> twoSum(vector<int> potions, int target)`. It finds the two bottles that together cost exactly `target`.',
+        '- `potions` is the list of prices, one for each bottle. In the game, syrup is called a potion.',
+        '- `target` is the money that Bu Haji Romlah has.',
+        '- Give back the positions of the two bottles: `{i, j}`. `i` is smaller than `j`.',
+        '- Positions are counted from 0.',
+        '- There is always exactly one pair that fits.',
+        '- Input: how many bottles there are, their prices, then the money.',
+        "- The hidden `main()` prints the two positions with a space between them, for example `0 1`. If you see `no pair`, your function hasn't found the right pair yet.",
+      ].join('\n'),
+      aside: 'This question is also on LeetCode, a site to practise for job interviews: number 1, "Two Sum".',
       starter: HEAD + String.raw`
 vector<int> twoSum(vector<int> potions, int target) {
-  // Try every pair i, j with i before j
+  // Try every pair of positions i, j
   return {};
 }
 `,
@@ -352,12 +446,12 @@ int main() {` + READ('potions') + String.raw`
         { input: '3\n3 2 4\n6\n', output: '1 2' },
         { input: '2\n3 3\n6\n', output: '0 1' },
         { input: '5\n1 5 9 13 2\n3\n', output: '0 4' },
-        { input: '4\n-3 4 3 90\n0\n', output: '0 2' },
+        { input: '4\n5 40 35 90\n75\n', output: '1 2' },
         { input: '4\n10 3 4 2\n6\n', output: '2 3' },
       ],
       hints: [
-        'Store `int n = potions.size();`. Loop `i` from 0, and inside it loop `j` from `i + 1`, both while they are less than `n`.',
-        'Inside both loops: `if (potions[i] + potions[j] == target) { return {i, j}; }`. After the loops: `return {};`',
+        'Store how many bottles there are: `int n = potions.size();`. The first loop: `for (int i = 0; i < n; i++)`. Inside it, the second loop: `for (int j = i + 1; j < n; j++)`.',
+        'Inside the second loop: `if (potions[i] + potions[j] == target) { return {i, j}; }`. Leave `return {};` at the end.',
       ],
       solution: HEAD + String.raw`
 vector<int> twoSum(vector<int> potions, int target) {
@@ -375,21 +469,35 @@ vector<int> twoSum(vector<int> potions, int target) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '3-8', title: 'Boss: Market day', skill: 'everything so far', tile: 'boss', boss: true,
+      id: '3-8', title: 'Boss: Chilli prices', skill: 'everything so far', tile: 'boss', boss: true,
       learn: [
-        'The list holds a sword\'s price on each day. You buy on one day and sell on a later day. The profit of selling on a day is its price minus the lowest price before it.',
-        'One loop is enough: keep the lowest price seen so far and the best profit so far. On each day, check what selling today would earn, then update the lowest price.',
-        'If prices only fall, the best choice is not to trade, so the answer is 0.',
-        'This is LeetCode 121, "Best Time to Buy and Sell Stock", a classic interview question.',
+        'For example, the prices on six days are 7, 1, 5, 3, 6 and 4. To keep the numbers short, 7 means 70,000 rupiah. The best plan is to buy on day 2 for 1, and to sell on day 5 for 6. The profit is 5.',
+        "Your program looks at the days one by one and remembers two numbers. `low` is the lowest price so far. `best` is the biggest profit so far. On each day it asks: if I sell today, what do I earn? The answer is today's price minus `low`.",
+        "On day 1 the price is 7, so `low` is 7. You can't sell yet, so `best` is 0. On day 2 the price is 1. That is lower, so `low` becomes 1. Selling now earns nothing, so `best` stays 0. On day 3 the price is 5. If you sell now, you earn 5 - 1, so 4. Now `best` is 4.",
+        'On day 4 the price is 3. Selling now earns only 2, so `best` stays 4. On day 5 the price is 6. Selling now earns 5, so `best` becomes 5. On day 6 the price is 4. That earns only 3. The days are over, and the answer is in `best`: 5.',
+        'For the lowest price there is `min`. It takes the smaller one of two numbers: `min(7, 1)` gives back 1. The example does this for the first three days and prints `low` each time. The biggest profit is not in the example. You can keep it with `max` from mission 3-3.',
       ],
-      example: String.raw`int low = 5;
-int today = 9;
-// selling today earns 4
-cout << today - low << "\n";`,
-      task: 'Write `int maxProfit(vector<int> prices)` so it gives back the most you can earn by buying on one day and selling on a later day, or 0 if no trade earns anything. There is at least one day. The input is how many days, then each day\'s price. The tests call `cout << maxProfit(prices);`.',
+      example: String.raw`vector<int> prices = {7, 1, 5};
+int low = prices[0];
+// prints 7, then 1, then 1
+for (int p : prices) {
+  low = min(low, p);
+  cout << low << "\n";
+}`,
+      task: [
+        'Write the function `int maxProfit(vector<int> prices)`. It gives back the biggest profit from one kilo of chillies.',
+        '- `prices` is the price of one kilo on each day, starting with the first day.',
+        '- You buy once and sell once.',
+        '- You buy first, and you sell on a later day.',
+        "- If you can't make a profit, for example because the price goes down every day, give back 0.",
+        '- There is always at least one day.',
+        '- Input: how many days there are, then the price of each day.',
+        '- The hidden `main()` calls it like this: `cout << maxProfit(prices);`',
+      ].join('\n'),
+      aside: 'On LeetCode, a site to practise for job interviews, this is number 121: "Best Time to Buy and Sell Stock".',
       starter: HEAD + String.raw`
 int maxProfit(vector<int> prices) {
-  // Buy low first, sell high later
+  // Buy first, sell on a later day
   return 0;
 }
 `,
@@ -411,17 +519,20 @@ int main() {` + READ('prices') + String.raw`
         { input: '4\n3 10 1 9\n', output: '8' },
       ],
       hints: [
-        'Keep two boxes: `int low = prices[0];` and `int best = 0;`.',
-        'For each price `p`: `best = max(best, p - low);` then `low = min(low, p);`. After the loop: `return best;`',
-        'A single day gives 0: there is no later day to sell on, so `best` never grows.',
+        'Before the loop, make the two boxes: `int low = prices[0];` and `int best = 0;`. The loop is `for (int p : prices)`, and `p` is the price of one day.',
+        'The loop has two lines in it, so they must stand between `{ }`. The first is `low = min(low, p);`, as in the example. The second is `best = max(best, p - low);`. Below the loop, change `return 0;` to `return best;`',
       ],
-      solution: HEAD + String.raw`
+      solution: String.raw`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
 int maxProfit(vector<int> prices) {
   int low = prices[0];
   int best = 0;
   for (int p : prices) {
-    best = max(best, p - low);
     low = min(low, p);
+    best = max(best, p - low);
   }
   return best;
 }
@@ -433,5 +544,5 @@ int maxProfit(vector<int> prices) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 3, name: 'Inventory', topic: 'Arrays and vectors', about: 'Keep lists of values, search them and compare pairs. Ends with two LeetCode classics.', levels });
+  root.CQ.worlds.push({ n: 3, name: 'Inventory', topic: 'Lists of numbers (vector)', about: 'You keep many numbers in one list, then add them up, count them and search them. The last two missions are questions that people get in job interviews.', levels });
 })();

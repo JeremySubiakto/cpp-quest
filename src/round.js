@@ -67,10 +67,10 @@ export function startClock() {
     const s = secondsLeft(r);
     el.textContent = clockText(s);
     el.classList.toggle('low', s <= 300);
-    if (!told && s <= 300) { told = true; say('5 minutes left.'); }
+    if (!told && s <= 300) { told = true; say('5 minutes left.', 'en'); }
     if (s === 0) {
       endRound();
-      toast('Time is up. Your code is kept.');
+      toast('Time is up. Your code is kept.', false, 'en');
       // On the round page itself the address does not change, so ask for a new drawing once this one is done.
       if (location.hash === '#round') setTimeout(() => window.dispatchEvent(new Event('hashchange')), 0); else if (history.state && history.state.sheet) location.replace('#round'); else location.hash = '#round';
     }

@@ -53,9 +53,23 @@
       lost.push(url);
     }, true);
     setTimeout(tell, 12000);
+    setTimeout(function () { var p = document.getElementById('soon'); if (p) p.hidden = started(); }, 1500);
     /* On a slow line the first visit after an update can mix files of two versions, and then the game does not start. The new
        offline copy is one whole version, so the page starts over when that has taken over. */
     try { navigator.serviceWorker.addEventListener('controllerchange', function () { taken = true; again(); }); } catch (e) { /* none here */ }
+  })();
+</script>
+<script>
+  /* The Indonesian words, for everybody who has not chosen English. */
+  (function () {
+    var en = /[?&]lang=en/.test(location.search);
+    try { en = en || /"lang":"en"/.test(localStorage.getItem('cppquest.prefs.v1') || ''); } catch (e) { /* blocked */ }
+    if (!en) ['said', 'story', 'world1', 'world2', 'world3', 'world4', 'world5', 'world6', 'world7', 'world8', 'world9'].forEach(function (f) {
+      var l = document.createElement('link');
+      l.rel = 'modulepreload';
+      l.href = 'content/id/' + f + '.js';
+      document.head.appendChild(l);
+    });
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,6 +94,7 @@
 <link rel="modulepreload" href="src/home.js">
 <link rel="modulepreload" href="src/lab-store.js">
 <link rel="modulepreload" href="src/lab.js">
+<link rel="modulepreload" href="src/lang.js">
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/mission.js">
 <link rel="modulepreload" href="src/practice.js">
@@ -94,6 +109,7 @@
 <link rel="modulepreload" href="src/util.js">
 <link rel="modulepreload" href="src/view.js">
 <link rel="modulepreload" href="src/watch.js">
+<link rel="modulepreload" href="src/words.js">
 <link rel="modulepreload" href="src/worlds.js">
 <link rel="modulepreload" href="story/lanes.js">
 </head>
@@ -138,6 +154,7 @@
   </defs>
 </svg>
 <div id="app"></div>
+<p id="soon" style="padding:24px 24px 0" hidden><span lang="id">Sebentar ya, gamenya lagi dimuat.</span><br>One moment, the game is loading.</p>
 <p id="start" style="padding:24px;max-width:34em" hidden>C++ Quest has not started yet. Check the connection. If it does not go on by itself, load the page again. On an iPhone or iPad it needs iOS 16.4 or newer.</p>
 <div id="keys" class="keys" hidden></div>
 <div id="toast" class="toast" aria-hidden="true" hidden></div>

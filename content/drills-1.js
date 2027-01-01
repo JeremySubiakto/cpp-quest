@@ -91,7 +91,7 @@ cout << "\n";`,
     why: '`total` is made once, before the loop, so it keeps growing. Made inside the loop, it would start at 0 again in every round and you would see `1 2 3`. The `cout` comes after `total += i;`, or it shows the total of the round before.',
   },
   {
-    id: 'd-loops-11', topic: 'loops', after: '1-8', type: 'fill',
+    id: 'd-loops-11', topic: 'loops', after: '2-7', type: 'fill',
     ask: 'Level 5 or a key opens the gate. Which piece is missing?',
     code: String.raw`int level = 3, keys = 1;
 if (level >= 5 ____ keys > 0) {
@@ -138,7 +138,7 @@ int main() {
     why: 'C++ fills the inputs by place, not by name. The first value, 30, goes into the input `hp`, and the second, 100, goes into `hit`: 30 - 100 is -70, and nothing here stops it at 0. The matching names change nothing. The call should be `hpAfter(hp, hit)`.',
   },
   {
-    id: 'd-text-03', topic: 'text', after: '2-3', type: 'fix', whole: true,
+    id: 'd-text-03', topic: 'text', after: '2-7', type: 'fix', whole: true,
     ask: 'The bridge is for levels 3 to 7, so level 9 should print `Stay`. Tap the wrong line.',
     code: String.raw`#include <iostream>
 using namespace std;
@@ -192,7 +192,7 @@ cout << w.substr(2, 3) << "\n";`,
     why: 'Positions start at 0: `d` is 0, `r` is 1 and `a` is 2, so the piece starts at `a`. The second number is how many letters to take, not where to stop: 3 letters are `ago`. MID in Excel counts from 1 and would give `rag`.',
   },
   {
-    id: 'd-text-07', topic: 'text', after: '2-6', type: 'fill',
+    id: 'd-text-07', topic: 'text', after: '2-8', type: 'fill',
     ask: 'It should print the last letter, `t`. Which position is missing?',
     code: String.raw`string w = "quest";
 cout << w[____] << "\n";`,
@@ -276,16 +276,16 @@ cout << sum << "\n";`,
   {
     id: 'd-lists-03', topic: 'lists', after: '3-3', type: 'read',
     ask: 'What does this print?',
-    code: String.raw`vector<int> drops = {-7, -2, -9};
+    code: String.raw`vector<int> days = {-7, -2, -9};
 int top = 0;
-for (int d : drops) {
+for (int d : days) {
   if (d > top) {
     top = d;
   }
 }
 cout << top << "\n";`,
     options: ['-9', '-2', '0'], answer: 2,
-    why: 'No item is bigger than 0, so `top` keeps its first value: 0, a number that is not in the list at all. Start from the first item, `int top = drops[0];`, and the loop finds the real answer, -2. Always try a list with only negative numbers.',
+    why: 'No item is bigger than 0, so `top` keeps its first value: 0, a number that is not in the list at all. Start from the first item, `int top = days[0];`, and the loop finds the real answer, -2. Always try a list with only negative numbers.',
   },
   {
     id: 'd-lists-04', topic: 'lists', after: '3-3', type: 'fill',
@@ -500,16 +500,16 @@ cout << ____ << "\n";`,
   {
     id: 'd-structs-09', topic: 'structs', after: '4-6', type: 'read',
     ask: 'What does this print?',
-    code: String.raw`struct Box {
+    code: String.raw`struct Chest {
   int coins;
   void add(int n) { coins += n; }
 };
-Box b = {10};
-b.add(5);
-b.add(b.coins);
-cout << b.coins << "\n";`,
+Chest c = {10};
+c.add(5);
+c.add(c.coins);
+cout << c.coins << "\n";`,
     options: ['20', '25', '30'], answer: 2,
-    why: 'The first `add` changes `b` itself, so `b.coins` is 15 when the second one starts, and 15 + 15 is 30. You get 25 if you still use the old 10. A function inside a struct works on the real thing, not on a copy, so it needs no `&`.',
+    why: 'The first `add` changes `c` itself, so `c.coins` is 15 when the second one starts, and 15 + 15 is 30. You get 25 if you still use the old 10. A function inside a struct works on the real thing, not on a copy, so it needs no `&`.',
   },
   {
     id: 'd-structs-10', topic: 'structs', after: '4-7', type: 'fix',

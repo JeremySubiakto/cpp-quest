@@ -16,26 +16,36 @@ using namespace std;
     {
       id: '7-1', title: 'Big numbers', skill: 'long long', tile: 'long long',
       learn: [
-        'Contests give you the input and want only the answer. You write the whole program again, as in World 1: `main()` reads the input and prints the answer. The task always gives limits, such as "`n` is at most 100,000". Read them first: they tell you how big the numbers and the tests can get.',
-        'An `int` holds at most 2,147,483,647, about 2.1 billion. When a result is bigger, VBA stops with an Overflow error. C++ says nothing and goes on with a wrong number, often one below 0.',
-        '`long long` is a bigger box for whole numbers, like `BIGINT` next to `INT` in SQL. Every number of up to 18 digits fits. You use it like an `int`: `long long total = 0;`. Write `long` twice: a single `long` is often as small as an `int`, and so is `Long` in VBA. `max(a, b)` takes two `int` or two `long long`, not one of each.',
-        'Be careful with `*`. In `hits * damage` both boxes are `int`, so C++ works out the product as an `int`. The number is already wrong before it goes into a `long long` box. When one of the two is a `long long`, C++ works out the whole product as a `long long`.',
+        'In this world `main()` is not hidden any more. You see the whole program, from reading the input to printing the answer. Sometimes the code already reads the input, and sometimes you write that part too. Every task gives limits, such as "at most 100,000 rooms". Read them first. They tell you how big the numbers can get.',
+        'The number of coins in this castle can be very big. An `int` box holds at most 2,147,483,647, about 2.1 billion. If a result is bigger, C++ does not warn you. The program goes on with a wrong number.',
+        'For big whole numbers there is a bigger box: `long long`. Every number of up to 18 digits fits. You use it like an `int`: `long long total = 0;`. Write the word `long` twice.',
+        'Be careful when you multiply. The castle in the example has 50,000 rooms (`rooms`) with 60,000 coins in each (`coins`). That is 3 billion coins. But both boxes are `int`, so C++ uses an `int` for the answer too. The answer does not fit and turns into a wrong number, here even one below 0. After that it goes into the `long long` box `bad`, but then it is too late.',
+        'So do this: put one of the two numbers in a `long long` box first, and then multiply. In the example that box is `r`. If at least one of the two numbers is a `long long`, C++ uses a `long long` for the answer too. Then the answer is right.',
       ],
-      example: String.raw`int hits = 50000;
-int damage = 60000;
-long long bad = hits * damage;
-long long h = hits;
-long long good = h * damage;
+      example: String.raw`int rooms = 50000;
+int coins = 60000;
+long long bad = rooms * coins;
+long long r = rooms;
+long long good = r * coins;
 // prints -1294967296
 cout << bad << "\n";
 // prints 3000000000
 cout << good << "\n";`,
-      task: 'The guild counts the coins in its vault. Read `n`, then the coins in each of the `n` rooms. Print two lines. The first is the total. The second is what the vault would hold if every room had as many coins as the richest one: the biggest value times `n`. `n` is from 1 to 100,000, and each room has from 0 to 1,000,000,000 coins.',
+      task: [
+        'Write a program that counts the coins in the castle. Print two numbers, one per line.',
+        '- First number: the coins in all rooms together, as they are now.',
+        '- Second number: the coins in the castle when every room is as full as the fullest one. That is the coins in the fullest room times the number of rooms.',
+        '- Example: the rooms have 7, 3, 10 and 5 coins. Together that is 25. The fullest room has 10, and 10 times 4 rooms is 40.',
+        '- Input: `n`, the number of rooms, then the coins in each room. The code already reads `n`.',
+        '- `n` is from 1 to 100,000.',
+        '- One room has from 0 to 1,000,000,000 coins.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int main() {
   int n;
   cin >> n;
-  // Read n values. Print the total, then the biggest value times n
+  // Read the n rooms, print the total
+  // Then print fullest room times n
 
   return 0;
 }
@@ -51,9 +61,9 @@ int main() {
         { input: '9\n1000000000 999999999 999999998 999999997 999999996 999999995 999999994 999999993 999999992\n', output: '8999999964\n9000000000' },
       ],
       hints: [
-        'This is the World 1 boss with bigger numbers: read one value in each round, add it to the total and keep the biggest. Which of your boxes can go past 2.1 billion?',
-        'Before the loop: `long long total = 0;` and `long long best = 0;`. In each round read `long long v;`, then `total += v;` and `if (v > best) { best = v; }`.',
-        'After the loop, print `total`, then `best * n`. `best` is a `long long`, so the product is worked out as a `long long` too.',
+        'Go through the rooms one by one. Add the coins of each room to the total, and remember the coins of the fullest room so far. Which of your boxes can go past 2.1 billion?',
+        'Before the loop: `long long total = 0;` and `long long best = 0;`. `best` is the fullest room so far. In each round read one room with `long long v; cin >> v;`. Then `total += v;` and `if (v > best) { best = v; }`.',
+        'After the loop, print `total` and then `best * n`, each on its own line. `best` is a `long long`, so C++ uses a `long long` for the answer too.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -74,71 +84,80 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n)', space: 'O(1)', say: 'One pass over the values, so the time grows in step with n: O(n). It keeps only a few numbers, however big n is, so O(1) memory. The total can reach 100,000 times 1,000,000,000, far too big for an int, so it needs a long long.' },
+      cost: { time: 'O(n)', space: 'O(1)', say: 'My program looks at each room once. With twice as many rooms it takes twice as long. This is called O(n). It keeps only a few numbers, so the memory stays the same, however many rooms there are. This is called O(1). The total can be 100 trillion, so I use a long long.' },
       reward: { coins: 50, xp: 20 },
     },
     {
       id: '7-2', title: 'Read until the end', skill: 'while (cin >> a >> b)', tile: 'while cin',
       learn: [
-        'Some inputs do not say how many lines they have. Then `cin` tells you when to stop. As a condition, `cin >> a >> b` is true when it has read both numbers, and false when there is nothing left to read.',
-        'So `while (cin >> a >> b)` reads the next two numbers, runs the code in its `{ }`, and comes back for the next two. At the end of the input the loop stops by itself. `cin` jumps over spaces and line ends, so you do not have to think about them. In VBA you ask `EOF(1)` first and then read. Here, reading and asking are one step.',
-        'Some inputs end with a line such as `0 0` instead. Then `break;` helps: it leaves a loop at once, as `Exit Do` does in VBA. `if (a == 0 && b == 0) { break; }` goes inside the loop. In this mission you do not need it, because `0 0` is a round like any other.',
-        'Contest inputs can be very long. That is why contest players start `main()` with two lines: `ios::sync_with_stdio(false);` and `cin.tie(nullptr);`. They switch off extra work in `cin` and `cout` that a contest does not need. Copy them as they are. The gain is small in this game, but large on many contest sites.',
-        'In other people\'s code you will often see `endl` instead of `"\\n"`. It starts a new line too, but it also sends the text out at once, every time. For thousands of lines that is slow, so keep `"\\n"`.',
+        'Until now, your program always knew how many numbers to read. This time nobody knows how many there will be, because the children may want one more round. So the program must read until there is nothing left.',
+        'For this you put the reading inside the brackets of `while`: `while (cin >> score)`. If there is a number to read, it goes into the box `score`, and the code in the `{ }` runs. Then `while` tries to read the next number. If there is no number left, the loop stops by itself.',
+        'The example counts how many scores there are. The input is `5 8 2`, so there are three. Each time a number is read, `howMany` goes up by 1. After the 2 there is nothing left. The loop stops, and the program prints 3.',
+        'One round has two scores, so you read two numbers at a time: `while (cin >> a >> b)`. `a` is the score of the first player, and `b` is the score of the second. Make the two boxes before the loop: `int a, b;`. `cin` skips spaces and new lines by itself.',
+        "The input can be very long. Two lines at the start of `main()` make the reading faster: `ios::sync_with_stdio(false);` and `cin.tie(nullptr);`. You don't have to understand them or remember them. Copy them here. From the next mission on, they are already in the code.",
       ],
-      example: String.raw`int coins;
-int chests = 0;
-while (cin >> coins) {
-  chests++;
+      example: String.raw`int score;
+int howMany = 0;
+while (cin >> score) {
+  howMany++;
 }
-// input 5 8 2 prints 3
-cout << chests << "\n";`,
+// with input 5 8 2: prints 3
+cout << howMany << "\n";`,
       watch: String.raw`#include <iostream>
 using namespace std;
 
 int main() {
   ios::sync_with_stdio(false);
   cin.tie(nullptr);
-  int coins;
-  int chests = 0;
-  while (cin >> coins) {
-    chests++;
+  int score;
+  int howMany = 0;
+  while (cin >> score) {
+    howMany++;
   }
-  cout << chests << "\n";
+  // with input 5 8 2: prints 3
+  cout << howMany << "\n";
   return 0;
 }
 `,
       watchInput: '5 8 2\n',
-      task: 'The arena log has one line per round, with the scores of both players. For each line, print the two scores added up, on a line of its own. Nobody says how many lines there are. The log can also be empty: then print nothing. Each score is a whole number from -1,000,000 to 1,000,000. One hidden test has 100,000 lines.',
+      task: [
+        'Write a program that adds up the two scores of every round. Print one result per line.',
+        '- One line of the input is one round. It has the scores of the two players.',
+        '- The input does not say how many rounds there are. Read until there is nothing left.',
+        '- A round with `0 0` counts too. Its result is 0.',
+        '- If the input is empty, print nothing.',
+        '- One score is at most 1,000,000, so an `int` is big enough.',
+        '- One hidden test has 100,000 rounds.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int main() {
-  // Start with the two fast lines
-  // Then read two scores at a time, until the input ends
+  // Copy the two lines for speed
+  // Read two scores until none is left
 
   return 0;
 }
 `,
       tests: [
-        { input: '3 4\n0 0\n10 -2\n', output: '7\n0\n8' },
+        { input: '3 4\n0 0\n10 2\n', output: '7\n0\n12' },
         { input: '5 5\n', output: '10' },
         { input: '', output: '' },
-        { input: '-1000000 -1000000\n1000000 1000000\n', output: '-2000000\n2000000' },
+        { input: '999999 1\n1000000 1000000\n', output: '1000000\n2000000' },
         { input: '2 1\n3 4\n5 6\n7 8\n', output: '3\n7\n11\n15' },
         { input: '4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n4 4\n', output: '8\n8\n8\n8\n8\n8\n8\n8\n8\n8\n8\n8' },
         // 100000 rounds. The five sums below come back again and again; each round splits its sum into two scores.
         {
           input: () => many(100000, (i) => {
-            const sum = [5, -17, 900000, 0, 123456][i % 5];
-            const a = (i * 7919) % 100000 - 50000;
+            const sum = [5, 17, 900000, 0, 123456][i % 5];
+            const a = (i * 7919) % (sum + 1);
             return `${a} ${sum - a}`;
           }) + '\n',
-          output: '5\n-17\n900000\n0\n123456\n'.repeat(20000),
+          output: '5\n17\n900000\n0\n123456\n'.repeat(20000),
           big: true,
         },
       ],
       hints: [
-        'Let the loop do the reading: put `cin >> a >> b` inside the brackets of `while`. You do not need to count the lines, and you do not need a list.',
-        'Make the boxes first: `int a, b;`. Then `while (cin >> a >> b) { cout << a + b << "\\n"; }`. After the loop there is nothing left to do.',
+        "Let the loop do the reading: put `cin >> a >> b` inside the brackets of `while`. You don't need to count the rounds, and you don't need a list.",
+        'First the two lines that make reading faster. Then the boxes: `int a, b;`. Then `while (cin >> a >> b) { cout << a + b << "\\n"; }`. After the loop there is nothing left to write.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -151,35 +170,46 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n)', space: 'O(1)', say: 'One round of the loop for every line, so the time grows in step with the number of lines: O(n). The program keeps only the two numbers of the current line, so O(1) memory.' },
+      cost: { time: 'O(n)', space: 'O(1)', say: 'The loop runs once for every round. With twice as many rounds it takes twice as long. This is called O(n). It keeps only two scores at a time, so the memory stays the same, however many rounds there are. This is called O(1).' },
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '7-3', title: 'Range sums', skill: 'running totals', tile: 'pre[i]',
+      id: '7-3', title: 'Total of some days', skill: 'running totals', tile: 'pre[i]',
       learn: [
-        'Think of running totals when there are many questions about sums inside the same list. Adding up again for every question is too slow: 100,000 questions over 200,000 values can take 20 billion steps. Contest players plan with about 100 million simple steps in a second, so that would be 200 seconds. A test here stops after 5.',
-        'Work out the running totals once, like a running total column in Excel. With the values in a list `v`, `pre[i]` is the sum of the first `i` values. So `pre[0]` is 0, and each next total adds one more value: `pre[i + 1] = pre[i] + v[i]`.',
-        '`vector<long long> pre(n + 1);` makes a list with `n + 1` places that all hold 0. That is one place more than there are values, because `pre[0]` is the sum of no values at all.',
-        'Now the sum of any range is one subtraction. Count the values from 1: values 3, 4 and 5 (`A3:A5` in Excel) are the first 5 values without the first 2, so their sum is `pre[5] - pre[2]`.',
-        'These totals are also called prefix sums. That is where the name `pre` comes from. LeetCode 303, "Range Sum Query - Immutable", is the same idea.',
+        'For example, the shop earned 4, 1, 7 and 2 on its first four days. Somebody asks: how much was it from day 2 to day 3? You can add 1 + 7 and get 8. But with thousands of questions about thousands of days, adding up again each time takes too long.',
+        'So before the first question, write down the total after each day. Day 1: 4. Day 2: 4 + 1 = 5. Day 3: 5 + 7 = 12. Day 4: 12 + 2 = 14. These are called running totals.',
+        'Now you can answer the question with one subtraction. The total after day 3 is 12. Day 1 is still in it, but nobody asked for that day. The total after day 1 is 4, so take that away: 12 - 4 = 8.',
+        'In the example the list of totals is called `pre`. `pre[3]` is the total after day 3, and `pre[1]` is the total after day 1. So the answer is `pre[3] - pre[1]`. You always take away the total after the day before the question begins. `pre[2]` would take away day 2 too, and somebody asked for that day. `pre[0]` is the total before day 1. It is 0, and you need it when a question begins at day 1.',
+        'Four days need five places, because `pre[0]` needs a place too. `vector<int> pre(5);` makes five places with a 0 in each. Then a loop fills them: `pre[i + 1] = pre[i] + days[i]`. That means: the new total is the total before it plus one more day. `days` holds what the shop earned each day, and day 1 is `days[0]`. So in the first round, when `i` is 0, the loop fills `pre[1]`, the total after day 1.',
+        'In this mission there are `n` days, and the totals can go past 2.1 billion. So the list is `vector<long long> pre(n + 1);`.',
       ],
-      example: String.raw`vector<int> v = {4, 1, 7, 2};
+      example: String.raw`vector<int> days = {4, 1, 7, 2};
 vector<int> pre(5);
 for (int i = 0; i < 4; i++) {
-  pre[i + 1] = pre[i] + v[i];
+  pre[i + 1] = pre[i] + days[i];
 }
 // pre is now {0, 4, 5, 12, 14}
-// values 2 and 3 are 1 and 7
+// day 2 is 1, and day 3 is 7
 // prints 8
 cout << pre[3] - pre[1] << "\n";`,
-      task: 'A shop writes down how many coins it earns each day. A number below 0 is a loss. Read `n` and `q`, then the coins of the `n` days, then `q` questions. Each question is two numbers, `first last`: print the sum of all days from `first` to `last`, both of them included. Days count from 1, and `first` is never bigger than `last`. Print one answer per line. `n` is from 1 to 200,000, `q` is from 1 to 100,000, and each day earns from -1,000,000,000 to 1,000,000,000 coins. One hidden test has that many days and questions, so adding up again for every question takes too long.',
+      task: [
+        'Write a program that answers questions about the shop. One question is two numbers, `first` and `last`. Print how much the shop earned from day `first` to day `last`, one answer per line.',
+        '- Day `first` and day `last` both count. They can also be the same day.',
+        '- Days are counted from 1. `first` is never bigger than `last`.',
+        '- Input: `n` days and `q` questions. The code already reads both. Then what the shop earned on each day. Then the questions, one per line.',
+        '- `n` is from 1 to 200,000, and `q` is from 1 to 100,000.',
+        '- On one day the shop earns from -1,000,000,000 to 1,000,000,000. Below 0 means that it lost money.',
+        '- One hidden test has the biggest `n` and `q`. Adding up the days again for each question takes too long.',
+      ].join('\n'),
+      aside: 'LeetCode, a website with practice questions for job interviews, has a question like this: number 303, "Range Sum Query - Immutable".',
       starter: HEAD + String.raw`
 int main() {
   ios::sync_with_stdio(false);
   cin.tie(nullptr);
   int n, q;
   cin >> n >> q;
-  // Build the running totals once, then answer the q questions
+  // Write the running totals once
+  // Then answer the q questions
 
   return 0;
 }
@@ -204,9 +234,9 @@ int main() {
         },
       ],
       hints: [
-        'Build `pre` while you read the values: you do not need to keep the values themselves. The totals can go far past 2.1 billion, so make it a list of `long long`.',
-        'For one question, take the total of all days up to `last`, and take off the total of all days before `first`. How many days come before day `first`?',
-        'For every value `v`: `pre[i + 1] = pre[i] + v;`. For every question: `cout << pre[last] - pre[first - 1] << "\\n";`',
+        "Make `vector<long long> pre(n + 1);` and fill it while you read the days. Only the totals are needed later. You don't have to keep the days themselves.",
+        'For one question, take the total after day `last`. Then take away the total after the day before `first`. If `first` is 3, that is the total after day 2.',
+        'Loop over the days: `int v; cin >> v; pre[i + 1] = pre[i] + v;`. Then loop over the questions: `int first, last; cin >> first >> last; cout << pre[last] - pre[first - 1] << "\\n";`.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -228,51 +258,73 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n + q)', space: 'O(n)', say: 'Building the totals is one pass over the n values, and every question is one subtraction, so O(n + q). Adding up again for every question would take n times q steps, far too slow here. The totals need one number per value, so O(n) memory.' },
+      cost: { time: 'O(n + q)', space: 'O(n)', say: 'First I go through the days once and write down the total after each day. Then each question takes one subtraction. With twice as many days and questions it takes twice as long. This is called O(n + q): n days plus q questions. I keep one total per day, so the memory grows with the days: O(n).' },
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '7-4', title: 'Sort by your own rule', skill: 'a sort rule (lambda)', tile: '[](a, b)',
+      id: '7-4', title: 'Sort by your own rule', skill: 'your own rule for sort', tile: '[](a, b)',
       learn: [
-        '`sort` can follow your own rule, like `ORDER BY` with a column you choose. Give it a third input: a small function without a name, called a lambda. It gets two items, `a` and `b`, and gives back `true` when `a` must come before `b`.',
-        'In the example, `[]` says that a lambda starts here. The rest looks like any function. `const Hero& a` reads the hero without making a copy (the `&` from World 4), and `const` promises not to change it. Use `<` or `>` in the rule, never `<=` or `>=`: with many equal items, `sort` can then crash.',
-        'Now the quests. Take the quest that ends first: it leaves the most time for the others. From the quests you can still start, take the one that ends first again, and so on. Taking the best next step every time, and never going back, is called greedy.',
-        'Other rules sound good too: the quest that starts first, the shortest one, or the one in the way of the fewest others. Each of them can cost you a quest.',
-        'This is LeetCode 435, "Non-overlapping Intervals", turned around: there you count the ones you have to leave out.',
+        'Imagine there are three contests. Football is from 7 to 12. The sack race, where children jump with both legs in a sack, is from 8 to 9. The cracker-eating contest is from 10 to 11. If you take football, there is no time for the other two. If you take the sack race first, the cracker contest still fits. That makes two contests.',
+        'So always take the contest that ends first. Then the place is free again as early as possible, and there is the most time left for the others. When it is over, look at the contests that have not started yet. Again take the one that ends first, and so on.',
+        'This goes fast when the list is sorted by the hour each contest ends. Then you go through it once, from front to back. When you take a contest, write down the hour it ends. Take the next one only if it starts at that hour or later. If it starts earlier, skip it. But how do you sort contests? `sort` does not know what to compare, because one contest has two times: the hour it starts and the hour it ends. You have to give `sort` a rule.',
+        'The rule is a small function that you write right inside `sort( )`. The example sorts `plan`, the list of these three contests. In the code one contest is called a `Quest`. It has two times: its `start` and its `end`. `sort` takes two contests, calls them `a` and `b`, and asks the rule: must `a` stand in front of `b`? The rule answers `a.end < b.end`: yes, if `a` ends earlier. So the contests now end at 9, 11 and 12.',
+        "This function has no name. Where the name would be, you write `[]`. `const Quest& a` means: use the original contest, not a copy, but don't change it.",
+        'In the rule use `<` or `>`. Never use `<=` or `>=`. If two contests end at the same hour, neither of them has to be in front. With `<=` the rule says yes for both, `sort` gets confused, and the program can crash.',
       ],
-      example: String.raw`// the strongest hero first
-sort(party.begin(), party.end(),
-[](const Hero& a, const Hero& b) {
-  return a.attack > b.attack;
-});`,
+      example: String.raw`vector<Quest> plan = {
+  {7, 12},  // football
+  {8, 9},   // sack race
+  {10, 11}  // cracker contest
+};
+sort(plan.begin(), plan.end(),
+  [](const Quest& a,
+     const Quest& b) {
+    return a.end < b.end;
+  });
+// prints 9 11 12
+for (Quest c : plan) {
+  cout << c.end << " ";
+}`,
       watch: String.raw`#include <iostream>
-#include <string>
 #include <vector>
 #include <algorithm>
 using namespace std;
 
-struct Hero {
-  string name;
-  int attack;
+struct Quest {
+  int start;
+  int end;
 };
 
 int main() {
-  vector<Hero> party = {
-    {"Ana", 15},
-    {"Bo", 22},
-    {"Cy", 9},
+  vector<Quest> plan = {
+    {7, 12},  // football
+    {8, 9},   // sack race
+    {10, 11}  // cracker contest
   };
-  sort(party.begin(), party.end(),
-       [](const Hero& a, const Hero& b) {
-         return a.attack > b.attack;
-       });
-  for (Hero h : party) {
-    cout << h.name << " " << h.attack << "\n";
+  sort(plan.begin(), plan.end(),
+    [](const Quest& a,
+       const Quest& b) {
+      return a.end < b.end;
+    });
+  // prints 9 11 12
+  for (Quest c : plan) {
+    cout << c.end << " ";
   }
+  cout << "\n";
   return 0;
 }
 `,
-      task: 'A hero has a list of quests and can do only one at a time. Each quest has a start hour and an end hour, and a quest may start in the same hour that another one ends. Read `n`, then `n` lines with `start end`. Print the most quests the hero can finish, or 0 when the list is empty. `n` is from 0 to 150,000, hours are from 0 to 1,000,000,000, and every quest ends later than it starts. One hidden test has 120,000 quests, so searching the whole list again for every next quest takes too long.',
+      line: 'return a.end < b.end;',
+      task: [
+        'Write a program that prints the biggest number of contests that can be held. Only one contest can run at a time.',
+        '- In the code one contest is called a `Quest`. It has two numbers: `start`, the hour it starts, and `end`, the hour it ends.',
+        '- `quests` is the list of all contests. The code already reads it.',
+        '- If one contest ends at 4, another one may start at 4.',
+        '- Input: `n`, the number of contests, then `start` and `end` for each contest.',
+        '- `n` is from 0 to 150,000. If there are no contests, print 0.',
+        '- In the tests an hour can be any number from 0 to 1,000,000,000. `end` is always bigger than `start`.',
+        '- One hidden test has 120,000 contests. Looking through the whole list again for each next contest takes too long.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 struct Quest {
   int start;
@@ -288,7 +340,8 @@ int main() {
   for (int i = 0; i < n; i++) {
     cin >> quests[i].start >> quests[i].end;
   }
-  // Sort the quests by your own rule, then take every one that fits
+  // Sort by your own rule
+  // Take every contest that fits
 
   return 0;
 }
@@ -316,9 +369,9 @@ int main() {
         },
       ],
       hints: [
-        'Sort the quests so that the one that ends first is in front. Then go through them once. One box remembers from which hour the hero is free again. For every quest, ask: does it start in time?',
-        'The third input for `sort` is `[](const Quest& a, const Quest& b) { return a.end < b.end; }`. After sorting, make `int done = 0;` and `int freeAt = 0;`.',
-        'Then `for (Quest q : quests)`, and inside it: `if (q.start >= freeAt) { done++; freeAt = q.end; }`. A quest that does not fit changes nothing. After the loop, print `done`.',
+        'Sort the contests, so that the one that ends first is in front. Then go through them one by one. Keep one box for the hour when the place is free again. For each contest, ask: does it start at that hour or later?',
+        'This sorts the contests: `sort(quests.begin(), quests.end(), [](const Quest& a, const Quest& b) { return a.end < b.end; });`. Then make two boxes. `int done = 0;` counts the contests you take. `int freeAt = 0;` is the hour when the place is free again. It starts at 0, because nothing has been held yet.',
+        'Then `for (Quest q : quests)`, and inside it: `if (q.start >= freeAt) { done++; freeAt = q.end; }`. If a contest starts too early, you skip it. After the loop, print `done`.',
       ],
       solution: HEAD + String.raw`
 struct Quest {
@@ -350,35 +403,46 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n log n)', space: 'O(n)', say: 'Sorting takes about n times log n steps, where log n is how often you can halve n: about 17 for 100,000. The loop after it is one pass. So O(n log n) in all, and O(n) memory for the list. It is a greedy plan: the quest that ends first always leaves the most time for the rest.' },
+      cost: { time: 'O(n log n)', space: 'O(n)', say: 'I always take the contest that ends first. For that I sort the list, and then I go through it once. If the list is twice as long, it takes twice as long and a little more. This is called O(n log n). The memory grows with the list: O(n). Taking the best next step each time is called greedy.' },
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '7-5', title: 'Prime sieve', skill: 'crossing out multiples', tile: 'sieve',
+      id: '7-5', title: 'Prime doors', skill: 'crossing out multiples', tile: 'sieve',
       learn: [
-        'A prime is a whole number above 1 that can only be divided by 1 and by itself: 2, 3, 5, 7, 11 and so on. To test one number, you can try to divide it by every smaller number. Doing that for 5,000,000 numbers takes far too long.',
-        'A sieve keeps what you want and lets the rest fall through. This one keeps the primes. Go through the numbers from 2 up. A number that is not crossed out yet is a prime. Count it, then cross out all its multiples: for 2 these are 4, 6, 8 and so on, for 3 they are 6, 9, 12 and so on.',
-        'Why it works: every number that is not a prime is a multiple of a smaller prime. When you reach it, that smaller prime has already crossed it out.',
-        '`vector<bool> crossed(n + 1);` makes `n + 1` boxes that are all `false`. The last position is then `n`, so every number `x` up to `n` has its own box `crossed[x]`. `!` means not: `!crossed[x]` is true when `x` is not crossed out.',
-        'The third part of a `for` can add more than 1: `m += 3` goes from one multiple of 3 to the next. This is LeetCode 204, "Count Primes", which asks for the primes below n. In this mission `n` counts too.',
+        "6 cookies can be shared equally between 2 or 3 children. 7 cookies can't: you need 1 child or 7 children. That is why 7 is a prime number and 6 is not. A prime number is above 1, and you can divide it equally only by 1 and by itself. The smallest ones are 2, 3, 5, 7 and 11.",
+        'To find them fast, write down the numbers from 2 to 10. Then go from left to right and cross out every number that is not a prime. The 2 is not crossed out, so it is a prime. 4, 6, 8 and 10 can be divided by 2, so cross them out. These numbers are called multiples of 2. The 3 is not crossed out, so it is a prime too. Cross out its multiples, 6 and 9. The 4 is crossed out, so skip it. Go on like this. In the end 2, 3, 5 and 7 are left: 4 primes.',
+        'In the code every number gets a box that says if it is crossed out: `true` for yes, `false` for no. `vector<bool> crossed(13);` makes 13 boxes, for the numbers 0 to 12, and all of them start as `false`. `crossed[9] = true;` crosses out the 9. For the numbers up to `n` you need `n + 1` boxes, because 0 has a box too.',
+        'To cross out multiples, the loop has to jump. The example crosses out the multiples of 3. It starts at 6, because 3 itself is a prime. `m += 3` adds 3 in each round, so `m` is 6, then 9, then 12. In the end 9 is crossed out. 10 is not, because 10 is a multiple of 2, and the example does only the multiples of 3.',
+        '`!` means not. So `if (!crossed[5])` means: if 5 is not crossed out.',
       ],
       example: String.raw`// cross out 6, 9 and 12
 vector<bool> crossed(13);
 for (int m = 6; m <= 12; m += 3) {
   crossed[m] = true;
 }
-// prints 0 1 0 (true prints as 1)
+// prints 0 1 0: 1 = crossed out
 cout << crossed[3] << " ";
 cout << crossed[9] << " ";
 cout << crossed[10] << "\n";`,
-      task: 'A vault has doors with the numbers 1 to `n`. A door opens only when its number is a prime. Read `n` and print how many doors open. Door `n` counts too. `n` is from 1 to 5,000,000. One hidden test has the biggest `n`, so dividing every number by the smaller ones takes too long.',
+      line: 'crossed[m] = true;',
+      task: [
+        'Write a program that prints how many doors can open.',
+        '- The doors have the numbers 1 to `n`. Door `n` counts too.',
+        '- A door opens only if its number is a prime number. 1 is not a prime number.',
+        '- Example: with 10 doors, the doors 2, 3, 5 and 7 open. The answer is 4.',
+        '- Input: one number, `n`. The code already reads it.',
+        '- `n` is from 1 to 5,000,000.',
+        '- One hidden test has 5,000,000 doors. Dividing every number by all smaller numbers takes too long.',
+      ].join('\n'),
+      aside: 'This way of crossing out is called a sieve. LeetCode has almost the same question: number 204, "Count Primes". There, the number `n` itself does not count.',
       starter: HEAD + String.raw`
 int main() {
   ios::sync_with_stdio(false);
   cin.tie(nullptr);
   int n;
   cin >> n;
-  // Count the primes, and cross out the multiples of each one
+  // Count the primes
+  // Cross out the multiples of each
 
   return 0;
 }
@@ -395,9 +459,9 @@ int main() {
         { input: '5000000\n', output: '348513', big: true },
       ],
       hints: [
-        'Go through `p` from 2 to `n`. When `p` is not crossed out, it is a prime, and two things must happen. Number 1 is not a prime, so leave it out.',
-        'Inside `for (int p = 2; p <= n; p++)`, write `if (!crossed[p]) { ... }`. In it, count the prime with `primes++;`, then loop over its multiples.',
-        'The first multiple to cross out is `2 * p`: `for (int m = 2 * p; m <= n; m += p) { crossed[m] = true; }`',
+        'Go through the numbers from 2 to `n`. If a number is not crossed out, it is a prime. Then do two things: count one more prime, and cross out its multiples.',
+        'Make `vector<bool> crossed(n + 1);` and `int primes = 0;`. Then `for (int p = 2; p <= n; p++)`, and inside it `if (!crossed[p])`. In that `if`, count the prime with `primes++;`. Then comes a loop for the multiples of `p`.',
+        'The first multiple to cross out is `2 * p`, and each jump is `p`: `for (int m = 2 * p; m <= n; m += p) { crossed[m] = true; }`. At the very end, print `primes`.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -419,61 +483,73 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n log log n)', space: 'O(n)', say: 'Each prime p crosses out about n / p numbers. For n = 5,000,000 that is less than 15 million steps in all. Dividing every number by the smaller ones takes hundreds of billions of steps, even if you stop at the first that fits. The exact name is O(n log log n), which is close to O(n). One box per number, so O(n) memory.' },
+      cost: { time: 'O(n log log n)', space: 'O(n)', say: 'For every prime my program crosses out the multiples, and it never divides. With twice as many doors it takes twice as long and a tiny bit more. The exact name for that is O(n log log n), and it is almost the same as O(n). I keep one mark per door, so the memory grows with the doors: O(n).' },
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '7-6', title: 'Shortest way out', skill: 'grids, queue and BFS', tile: 'queue',
+      id: '7-6', title: 'Shortest way out', skill: 'queue, a waiting line', tile: 'queue',
       learn: [
-        'To find the shortest way on a map, let the search spread out from the start like water. First it reaches every square that is 1 step away, then every square that is 2 steps away, and so on. So the first time it reaches a square, it has come by a shortest way. This is called breadth-first search, or BFS.',
-        'A `queue` keeps the squares in the right order. It works like people who wait in line: the first one in is the first one out. (A `stack` gives you the last one in.) `line.push(x)` puts `x` at the back. `line.front()` is the one in front. `line.pop()` takes that one out but gives nothing back, so read `front()` first. `line.empty()` is true when nobody waits. It comes with `#include <queue>`.',
-        'The search is one loop. Put the start in the queue, with 0 steps. While the queue is not empty, take out the square in front and look at the squares next to it. When one of them is not a wall and has no number of steps yet, it gets one step more than the square you came from, and joins the queue. The example under "Watch it run" shows this on a map with only one row.',
-        'Your map has rows and columns: `grid[r][c]` is the square in row `r` and column `c`. A `Spot` holds one row and one column, so `line.push({r, c})` puts a square in the queue. The starter has two lists for the moves up, down, left and right: `dr` for the row and `dc` for the column. When `now` is the square you took out, the four squares next to it are in row `now.row + dr[d]`, column `now.col + dc[d]`, with `d` from 0 to 3.',
-        'The starter also makes `steps`, a table as big as the map: a list of rows, and each row is a list of numbers. `steps[r][c]` starts at -1, which means not reached yet. Before you look at a square, check that it is on the map: `r >= 0 && r < rows`, and the same for `c`. Reading outside the map crashes. LeetCode 1926, "Nearest Exit from Entrance in Maze", uses the same search.',
+        'Take a small map with three rows. The top row is `S . #`, the middle row is `. . .` and the bottom row is `# . E`. `S` is the desk, `E` is the exit, `#` is a wall and `.` is free floor. One step goes to the next square: up, down, left or right. Write a 0 on `S`, because there you have taken no steps yet.',
+        'The free squares next to the 0 get a 1. The free squares next to a 1 get a 2, and so on. A square keeps its first number, because that is always the smallest. In the end the top row is `0 1 #`, the middle row is `1 2 3` and the bottom row is `# 3 4`. The exit has a 4, so the shortest way is 4 steps. If the exit never gets a number, there is no way.',
+        'The squares with a small number must get their turn first. A `queue` does that. It works like a waiting line in a shop: the one who came first goes first. To begin, find `S` and `E` with a loop for the rows and a loop inside it for the columns. Put `S` into the queue. In each round you take out the square in front. Each free square next to it without a number gets 1 more than that square, and goes to the back of the queue. Go on until the queue is empty.',
+        'The example does this on a map with one row. In `row`, 9 is a wall and -1 is a free square with no number yet. The 0 is the desk, at position 3. The queue is called `line`. `line.push(3)` puts square 3 at the back, `line.front()` is the square in front, and `line.pop()` takes it out. `line.empty()` is true when no square is waiting. The square you took out is `now`. The `for` goes over a small list, `{now-1, now+1}`: the squares to its left and right.',
+        'In the code of this mission the map is called `grid`. `grid[r][c]` is the square in row `r` and column `c`. Its number goes into `steps[r][c]`. The table `steps` is as big as the map, and it starts with -1 everywhere: no number yet. In the example one number was enough for a square. Here a square needs two, its row and its column. A `Spot` holds both of them. So the queue is `queue<Spot> line;`, and `line.push({r, c});` puts that square at the back.',
+        "How do you get to the next square? The four moves are ready in two lists: `dr` for the row and `dc` for the column. The first move is up. The row number goes down by 1, so `dr[0]` is -1. The column stays the same, so `dc[0]` is 0. A loop with `d` from 0 to 3 tries all four: row `r + dr[d]`, column `c + dc[d]`. At the edge of the map a move can go outside. Check first that the row and the column are on the map. If you don't, the program can crash.",
       ],
-      example: String.raw`queue<string> line;
-line.push("Ana");
-line.push("Bo");
-// prints Ana: first in, first out
-cout << line.front() << "\n";
-line.pop();
-line.push("Cy");
-// prints Bo: Cy waits behind Bo
-cout << line.front() << "\n";`,
+      example: String.raw`vector<int> row={9,-1,-1,0,-1,9};
+queue<int> line;
+line.push(3);
+while (!line.empty()) {
+  int now = line.front();
+  line.pop();
+  for (int x : {now-1, now+1}) {
+    if (row[x] == -1) {
+      row[x] = row[now] + 1;
+      line.push(x);
+    }
+  }
+}
+// row is now {9, 2, 1, 0, 1, 9}`,
       watch: String.raw`#include <iostream>
 #include <queue>
-#include <string>
 #include <vector>
 using namespace std;
 
 int main() {
-  // A map with one row. S is the start, # is a wall
-  string road = "..S...#.";
-  int n = road.size();
-  vector<int> steps(n, -1);
-  vector<int> moves = {-1, 1};
+  // 9 is a wall, -1 is a free square with no number yet, 0 is the desk
+  vector<int> row={9,-1,-1,0,-1,9};
   queue<int> line;
-  steps[2] = 0;
-  line.push(2);
+  line.push(3);
   while (!line.empty()) {
     int now = line.front();
     line.pop();
-    for (int m : moves) {
-      int next = now + m;
-      if (next >= 0 && next < n) {
-        if (road[next] != '#' && steps[next] == -1) {
-          steps[next] = steps[now] + 1;
-          line.push(next);
-        }
+    for (int x : {now-1, now+1}) {
+      if (row[x] == -1) {
+        row[x] = row[now] + 1;
+        line.push(x);
       }
     }
   }
-  // From the start to position 5: 3 steps
-  cout << steps[5] << "\n";
+  // row is now {9, 2, 1, 0, 1, 9}
+  // prints 9 2 1 0 1 9
+  for (int number : row) {
+    cout << number << " ";
+  }
+  cout << "\n";
   return 0;
 }
 `,
-      task: 'A hero is lost in a cave. Read `rows` and `cols`, then the map, one line per row. `S` is the start, `E` is the exit, `#` is a wall and `.` is free floor. One step goes to the next square up, down, left or right, never into a wall and never off the map. Print the fewest steps from `S` to `E`, or -1 when there is no way. There is exactly one `S` and one `E`. The map has at most 1000 rows and 1000 columns. One hidden test is almost that big, so looking over the whole map again for every step takes too long.',
+      task: [
+        'Write a program that prints the number of steps of the shortest way from `S` to `E`. If there is no way, print -1.',
+        "- `S` is Raka's desk and `E` is the exit. There is one of each.",
+        '- `#` is a wall and `.` is free floor.',
+        "- One step goes to the next square: up, down, left or right. You can't go through a wall or leave the map.",
+        '- Input: `rows` and `cols`, the number of rows and columns, then the map. The code already reads all of it, and the map is in `grid`.',
+        '- `Spot`, `dr`, `dc` and `steps` are ready in the code too.',
+        '- The map has at most 1000 rows and 1000 columns.',
+        '- One hidden test is almost that big. Looking over the whole map again for every step takes too long.',
+      ].join('\n'),
+      aside: 'This search is called breadth-first search, or BFS. LeetCode has a question like this: number 1926, "Nearest Exit from Entrance in Maze".',
       starter: QUEUE_HEAD + String.raw`
 struct Spot {
   int row;
@@ -489,12 +565,13 @@ int main() {
   for (int r = 0; r < rows; r++) {
     cin >> grid[r];
   }
-  // The four moves: up, down, left, right
+  // Four moves: up, down, left, right
   vector<int> dr = {-1, 1, 0, 0};
   vector<int> dc = {0, 0, -1, 1};
-  // The steps to every square. -1 means not reached yet
+  // One number per square. -1 = none
   vector<vector<int>> steps(rows, vector<int>(cols, -1));
-  // Find S and E, spread out from S, then print the steps to E
+  // Find S and E, count steps from S
+  // Then print the steps to E
 
   return 0;
 }
@@ -529,9 +606,10 @@ int main() {
         },
       ],
       hints: [
-        'First find `S` and `E` with a loop over the rows and a loop over the columns inside it. `S` gets 0 steps and goes into the queue. Remember where `E` is. Then comes the search from the lesson. At the end the answer is already in the table: the steps of `E`.',
-        'Make `queue<Spot> line;` and add a square with `line.push({r, c});`. The search is `while (!line.empty())`. In it: `Spot now = line.front();`, `line.pop();`, then `for (int d = 0; d < 4; d++)` with `int r = now.row + dr[d];` and `int c = now.col + dc[d];`.',
-        'For each of the four: `if (r >= 0 && r < rows && c >= 0 && c < cols)`, and inside it `if (grid[r][c] != \'#\' && steps[r][c] == -1)`. Then `steps[r][c] = steps[now.row][now.col] + 1;` and `line.push({r, c});`. A square that nobody reached still has -1, so in the end you can print the steps of `E` as they are.',
+        'First make the queue: `queue<Spot> line;`. A `Spot` is one square: its row and its column. Make `Spot goal = {0, 0};` too, to remember where the exit is.',
+        "Find `S` and `E` with a loop over the rows `r`, and inside it a loop over the columns `c`. If `grid[r][c] == 'S'`, write `steps[r][c] = 0;` and `line.push({r, c});`. If it is `'E'`, write `goal = {r, c};`.",
+        'Now the search: `while (!line.empty())`. In it, take out the square in front and call it `now`: `Spot now = line.front(); line.pop();`. Then try the four moves: `for (int d = 0; d < 4; d++)`, with `int r = now.row + dr[d];` and `int c = now.col + dc[d];`.',
+        "Is the square on the map? `if (r >= 0 && r < rows && c >= 0 && c < cols)`. In it: `if (grid[r][c] != '#' && steps[r][c] == -1)`. Then `steps[r][c] = steps[now.row][now.col] + 1;` and `line.push({r, c});`. At the end, print `steps[goal.row][goal.col]`. If there is no way, it is still -1.",
       ],
       solution: QUEUE_HEAD + String.raw`
 struct Spot {
@@ -548,10 +626,10 @@ int main() {
   for (int r = 0; r < rows; r++) {
     cin >> grid[r];
   }
-  // The four moves: up, down, left, right
+  // Four moves: up, down, left, right
   vector<int> dr = {-1, 1, 0, 0};
   vector<int> dc = {0, 0, -1, 1};
-  // The steps to every square. -1 means not reached yet
+  // One number per square. -1 = none
   vector<vector<int>> steps(rows, vector<int>(cols, -1));
   queue<Spot> line;
   Spot goal = {0, 0};
@@ -583,22 +661,22 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(rows * cols)', space: 'O(rows * cols)', say: 'Every square joins the queue at most once, and then looks at 4 others. So the time grows with the size of the map: O(rows times cols). The table of steps is as big as the map, so the memory is the same. A stack would also find a way out, but not always a shortest one.' },
+      cost: { time: 'O(rows * cols)', space: 'O(rows * cols)', say: 'Each square joins the queue at most once, and then I look at the 4 squares next to it. With twice as many squares it takes twice as long. This is called O(rows times columns). I keep one number per square, so the memory is O(rows times columns) too. The search is called BFS: it visits the nearest squares first.' },
       reward: { coins: 50, xp: 20 },
     },
     {
       id: '7-7', title: 'Fewest coins', skill: 'a table of best answers', tile: 'best[a]',
       learn: [
-        'You want to pay an amount with as few coins as you can. Taking the biggest coin first sounds right, but it can go wrong. With coins of 1, 3 and 4 and an amount of 6, it takes 4 + 1 + 1, which is three coins. But 3 + 3 is only two.',
-        'So find the best answer for every amount, from small to big, and keep them in a table, as you did with the stairs in World 6. `best[a]` is the fewest coins that make the amount `a`. An amount of 0 needs no coins, so `best[0]` is 0.',
-        'For the amount `a`, think about the last coin you put down. If that is `c`, you had `a - c` before it, and the best answer for `a - c` is already in the table. So this way takes `best[a - c] + 1` coins. Try every coin that is not bigger than `a` as the last one, and keep the smallest result with `min`.',
-        '`vector<int> best(amount + 1, 1000000);` makes `amount + 1` places with 1000000 in each one. No answer in this mission needs that many coins, so here 1000000 means "no way found yet". If `best[amount]` still holds it at the end, print -1.',
-        'This is LeetCode 322, "Coin Change".',
+        'Change is the money a customer gets back. Taking the biggest coin first sounds right, but it can go wrong. For example, you have coins of 1, 3 and 4, and the change is 6. Biggest first gives 4 + 1 + 1, and that is three coins. But 3 + 3 is only two coins.',
+        'Here is a way that is always right. Begin with the smallest amount and go up one by one. Each time, write down the smallest number of coins. A change of 0 needs 0 coins. 1 needs 1 coin, and 2 needs 2 coins. 3 and 4 need 1 coin each, and 5 needs 2 coins (4 + 1).',
+        'Now the change is 6. The last coin you put down is a 1, a 3 or a 4. If it is the 1, there was 5 on the table before it. 5 needs 2 coins, so that makes 3 coins. If it is the 3, there was 3 before it. 3 needs 1 coin, so that makes 2 coins. If it is the 4, there was 2 before it. 2 needs 2 coins, so that makes 3 coins. The best is 2 coins.',
+        'In the code the answers you write down are a vector called `best`. `best[5]` is the smallest number of coins for a change of 5. So `best[6 - 1] + 1` means: the answer for 5, plus the last coin. Do this for every coin, but skip coins that are bigger than the change. Of two numbers, `min(x, y)` takes the smaller one. With it you keep the best answer.',
+        'Sometimes no coins fit. With only coins of 2, a change of 3 is not possible. So begin with a number that is far too big in every place: `vector<int> best(amount + 1, 1000000);`. `amount` is the change you want to give. Only the place for a change of 0 gets a 0. At the end, look at `best[amount]`. If it is still 1000000, no coins make exactly that change.',
       ],
       example: String.raw`// the coins are 1, 3 and 4
-// best for 0, 1, 2, 3, 4 and 5
+// the answers for 0 up to 5
 vector<int> best = {0,1,2,1,1,2};
-// the last coin is 1, 3 or 4
+// if the last coin is 1, 3 or 4
 int with1 = best[6 - 1] + 1;
 int with3 = best[6 - 3] + 1;
 int with4 = best[6 - 4] + 1;
@@ -606,7 +684,17 @@ int with4 = best[6 - 4] + 1;
 cout << with1 << "\n";
 cout << with3 << "\n";
 cout << with4 << "\n";`,
-      task: 'A shop pays back an exact amount with as few coins as it can. Read `n`, then the values of the `n` kinds of coins, then the amount. Every kind can be used as often as you like. Print the fewest coins that add up to the amount, or -1 when there is no way. An amount of 0 needs 0 coins. The values come in any order. `n` is from 1 to 100, each value is from 1 to 1,000,000, and the amount is from 0 to 10,000. One hidden test has the biggest amount, so a function that calls itself and remembers nothing takes too long.',
+      task: [
+        'Write a program that prints the smallest number of coins that make exactly the right change. If no coins make exactly that amount, print -1.',
+        '- `coins` is the list of coin values, in any order. `amount` is the change.',
+        '- You can use each kind of coin as many times as you like.',
+        '- If the change is 0, the answer is 0.',
+        '- Input: `n`, the number of kinds of coins, then their values, then the change. The code already reads all of it.',
+        '- `n` is from 1 to 100. A coin value is from 1 to 1,000,000.',
+        '- The change is from 0 to 10,000.',
+        '- One hidden test has a change of 10,000. Trying every mix of coins takes too long.',
+      ].join('\n'),
+      aside: 'Building an answer from smaller answers is called dynamic programming. On LeetCode this is number 322, "Coin Change".',
       starter: HEAD + String.raw`
 int main() {
   ios::sync_with_stdio(false);
@@ -619,7 +707,8 @@ int main() {
   }
   int amount;
   cin >> amount;
-  // Find the best answer for every amount from 1 up, then print one
+  // Fill best[1] up to best[amount]
+  // Then print the answer
 
   return 0;
 }
@@ -639,9 +728,9 @@ int main() {
         { input: '7\n1 7 40 93 250 611 987\n10000\n', output: '15', big: true },
       ],
       hints: [
-        'Fill the table from small to big: `best[1]`, then `best[2]`, up to `best[amount]`. For each amount, try every coin as the last one. Which coins fit, and which amount was there before the last coin?',
-        'First `best[0] = 0;`. Then two loops: `for (int a = 1; a <= amount; a++)`, and inside it `for (int c : coins)`. A coin fits when `c <= a`.',
-        'In the inner loop: `if (c <= a) { best[a] = min(best[a], best[a - c] + 1); }`. After the loops, print -1 if `best[amount]` is still 1000000, and `best[amount]` if it is not.',
+        'Fill `best` from small to big: first `best[1]`, then `best[2]`, up to `best[amount]`. For each change, try every coin as the last one.',
+        'Make `vector<int> best(amount + 1, 1000000);` and `best[0] = 0;`. Then two loops: `for (int a = 1; a <= amount; a++)`, and inside it `for (int c : coins)`. `a` is the change you work on, and `c` is the last coin.',
+        'In the inner loop: `if (c <= a) { best[a] = min(best[a], best[a - c] + 1); }`. After both loops, look at `best[amount]`. If it is still 1000000, print -1. If not, print `best[amount]`.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -673,32 +762,42 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n * amount)', space: 'O(amount)', say: 'The table has one place for every amount up to the target, and each place tries all n coins: O(n times amount) steps. The table itself takes O(amount) memory. Without a table, a program works out the same small amounts again and again, and that takes far too long.' },
+      cost: { time: 'O(n * amount)', space: 'O(amount)', say: 'I find the best answer for every change, from 1 up to the one I need. For each of them I try every coin. With twice as many coins, or twice the change, it takes twice as long. This is called O(n times amount), with n kinds of coins. I keep one answer for every change, so the memory is O(amount).' },
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '7-8', title: 'Boss: Cut the ropes', skill: 'binary search on the answer', tile: 'boss', boss: true,
+      id: '7-8', title: 'Boss: Cut the ropes', skill: 'binary search', tile: 'boss', boss: true,
       learn: [
-        'This boss mixes big numbers with the halving from World 6. You look for the longest length that still works. When length 5 gives enough pieces, the lengths 4, 3, 2 and 1 do too. So from length 1 up, the answers are yes, yes, yes, and from some length on they are no, no, no.',
-        'In World 6 you looked for the first broken day. Now you look for the last yes. Try the length in the middle. If it works, remember it and look at the longer ones. If it does not work, look at the shorter ones. Go on while `low <= high`: after that, no length is left to try. This is called binary search on the answer: you do not search in a list, but in all the answers that could be right.',
-        'How do you know if a length works? Count the pieces. A rope of length 17 gives `17 / 5` pieces of length 5: that is 3, and the rest is lost. Add this up over all the ropes, and compare the count with `k`.',
-        'Even with 1,000,000,000 possible lengths, about 30 tries are enough. But be careful with big numbers: long ropes and short pieces give a count that does not fit in an `int`.',
-        'LeetCode 875, "Koko Eating Bananas", is the same idea. There you look for the lowest speed that still works.',
+        'In the contest every cracker hangs on a piece of rope. Imagine there are three ropes, 10, 7 and 4 long, and Bu Tuti needs 5 pieces. Try length 2. The rope of 10 gives 5 pieces, the 7 gives 3, and the 4 gives 2. That is 10 pieces, more than enough. So the pieces can be longer.',
+        'Length 3 gives 3 + 2 + 1 = 6 pieces, still enough. Length 4 gives 2 + 1 + 1 = 4 pieces, not enough. So the answer is 3. In code you count with a division: `7 / 3` is 2, so the rope of 7 gives 2 pieces. The rest of the rope is not used.',
+        "With very long ropes you can't try every length. But if length 4 is not enough, every longer length is not enough either. And if length 3 is enough, every shorter one is enough too. So try the length in the middle. Enough? Write it down and try longer ones. Not enough? Try shorter ones. Each try throws away half of the lengths.",
+        'In the code `low` is the shortest length you still have to try, and `high` is the longest. `mid` is the one in the middle: `low + (high - low) / 2`. If `low` is 1 and `high` is 10, `mid` is 5. If `mid` gives enough pieces, keep it in `best`, and `low` becomes `mid + 1`. If not, `high` becomes `mid - 1`. Unlike in mission 6-5, `mid` never stays, because a good one is already in `best`. The loop goes on while there is something left to try: `low <= high`.',
+        'The example does this with one rope of 10, and we need 4 pieces. The first try is length 5. `10 / 5` is only 2 pieces, not enough, so `high` becomes 4. From 1 to 4 the middle is 2. That gives 5 pieces, so `best` is 2, and `low` becomes 3. From 3 to 4 the middle is 3. That gives only 3 pieces, not enough. So the answer is 2. In this mission there are more ropes, so add up the pieces of all of them.',
       ],
-      example: String.raw`// the biggest x with x * x <= 50
-int low = 1, high = 50, best = 0;
+      example: String.raw`// a rope of 10, we need 4 pieces
+int low = 1, high = 10, best = 0;
 while (low <= high) {
   int mid = low + (high-low) / 2;
-  if (mid * mid <= 50) {
+  if (10 / mid >= 4) {
     best = mid;
     low = mid + 1;
   } else {
     high = mid - 1;
   }
 }
-// prints 7: 8 * 8 is too much
+// prints 2: length 3 is too long
 cout << best << "\n";`,
-      task: 'A climber needs `k` pieces of rope that all have the same length. Read `n` and `k`, then the lengths of the `n` ropes. You may cut the ropes, but you cannot join two pieces. The length must be a whole number. Print the longest one that gives at least `k` pieces, or 0 when even pieces of length 1 are not enough. `n` is from 1 to 100,000, `k` is from 1 to 1,000,000,000,000, and each rope has a length from 1 to 1,000,000,000. One hidden test has 100,000 long ropes, so trying every length takes too long.',
+      task: [
+        'Write a program that finds how long the pieces of rope can be. Print the longest length that still gives enough pieces.',
+        '- `k` is the number of pieces that Bu Tuti needs. More than `k` is fine too.',
+        '- All pieces have the same length, and it is a whole number.',
+        '- You may cut the ropes, but you may not tie two pieces together.',
+        '- If even a length of 1 does not give enough pieces, print 0.',
+        '- Input: `n`, the number of ropes, and `k`. Then the length of each rope. The code already reads all of it, and `ropes` is the list of lengths.',
+        '- The tests use much bigger numbers than our contest. `n` is at most 100,000, a rope at most 1,000,000,000 long, and `k` at most 1,000,000,000,000. So count the pieces in a `long long`.',
+        '- Trying every length takes too long.',
+      ].join('\n'),
+      aside: 'LeetCode has a question you solve in the same way: number 875, "Koko Eating Bananas".',
       starter: HEAD + String.raw`
 int main() {
   ios::sync_with_stdio(false);
@@ -710,7 +809,7 @@ int main() {
   for (int i = 0; i < n; i++) {
     cin >> ropes[i];
   }
-  // Search for the longest length that still gives k pieces
+  // Longest length that gives k pieces
 
   return 0;
 }
@@ -730,9 +829,10 @@ int main() {
         { input: () => `100000 1000000\n${many(100000, (i) => ((i * 7919) % 100000) * 9973 + 1, ' ')}\n`, output: '47490001', big: true },
       ],
       hints: [
-        'The answer lies between 1 and the longest rope. Take a length in the middle and count: how many pieces of that length do all the ropes give together? When a length gives too few pieces, what do you know about all the longer ones?',
-        'Make `int low = 1;`, `int high` with the longest rope, and `int best = 0;`. While `low <= high`, take `int mid = low + (high - low) / 2;` and count the pieces in a `long long`: `for (int rope : ropes) { pieces += rope / mid; }`.',
-        'After counting: `if (pieces >= k) { best = mid; low = mid + 1; } else { high = mid - 1; }`. At the end, print `best`. If no length ever worked, it still holds 0.',
+        'The lengths to try go from 1 to the length of the longest rope. So first find the longest rope. Then try the length in the middle, and count: how many pieces do all the ropes give together?',
+        'Find the longest rope: `int high = 0; for (int rope : ropes) { high = max(high, rope); }`. Of two numbers, `max` takes the bigger one. Then make `int low = 1;` and `int best = 0;`, and start the loop with `while (low <= high)`.',
+        'In the loop, take the length in the middle and count the pieces: `int mid = low + (high - low) / 2; long long pieces = 0; for (int rope : ropes) { pieces += rope / mid; }`.',
+        'Still in the loop: `if (pieces >= k) { best = mid; low = mid + 1; } else { high = mid - 1; }`. After the loop, print `best`. If no length was good, it is still 0.',
       ],
       solution: HEAD + String.raw`
 int main() {
@@ -767,7 +867,7 @@ int main() {
   return 0;
 }
 `,
-      cost: { time: 'O(n log L)', space: 'O(n)', say: 'Every try counts the pieces of all n ropes, and every try halves the lengths that are left. With L for the longest rope, that is O(n log L): about 30 passes over the ropes for 1,000,000,000 lengths. The list of ropes takes O(n) memory. The count needs a long long.' },
+      cost: { time: 'O(n log L)', space: 'O(n)', say: 'For one length I count the pieces of all n ropes. Each try throws away half of the lengths, so 30 tries are enough for a rope of 1 billion. This is called O(n log L). L is the longest rope, and log L is how many times you can halve it. The list of ropes needs O(n) memory: one place per rope.' },
       reward: { coins: 150, xp: 60 },
     },
   ];
@@ -775,5 +875,5 @@ int main() {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 7, name: 'Time Trial', topic: 'Contest speed', about: 'Write whole programs that read big inputs and still answer in time: running totals, primes, shortest ways and searching for the best answer.', levels });
+  root.CQ.worlds.push({ n: 7, name: 'Time Trial', topic: 'Fast, even with big inputs', about: 'You write whole programs that stay fast, even when they read a lot. You learn big numbers, prime numbers, the shortest way on a map, and how to find the best answer.', levels });
 })();

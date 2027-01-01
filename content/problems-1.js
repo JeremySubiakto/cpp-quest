@@ -287,7 +287,7 @@ int main() {
   /* ---------- Functions and text ---------- */
   {
     id: 'count-letter', title: 'Letter lock', topic: 'text', hard: 1, after: '2-8',
-    task: 'An old lock asks for a number: how often one letter appears in a text. Write `int countLetter(string text, char letter)` so it gives back that number. `char` is the kind of value for one single letter. `A` and `a` are two different letters. The text can have spaces. It can also be empty, and then the answer is 0. The input is the text on the first line and the letter on the second. The tests call `cout << countLetter(text, letter);`.',
+    task: 'An old lock asks for a number: how often one letter appears in a text. Write `int countLetter(string text, char letter)` so it gives back that number. `char` is the kind of value for one single letter. `A` and `a` are two different letters. The text can have spaces. It can also be empty, and then the answer is 0. The input is the text on the first line and the letter on the second. The hidden `main()` calls `cout << countLetter(text, letter);`.',
     starter: TEXT + String.raw`
 int countLetter(string text, char letter) {
   // How often is letter in text?
@@ -339,7 +339,7 @@ int countLetter(string text, char letter) {
   },
   {
     id: 'mirror-word', title: 'Mirror word', topic: 'text', hard: 1, after: '2-8',
-    task: 'A mirror shows a word from right to left. Write `string mirror(string word)` so it gives back the letters of the word in the opposite order: `quest` becomes `tseuq`. The input is one word with at least one letter. The tests call `cout << mirror(word);`.',
+    task: 'A mirror shows a word from right to left. Write `string mirror(string word)` so it gives back the letters of the word in the opposite order: `quest` becomes `tseuq`. The input is one word with at least one letter. The hidden `main()` calls `cout << mirror(word);`.',
     starter: TEXT + String.raw`
 string mirror(string word) {
   // Give back the letters from last to first
@@ -433,7 +433,7 @@ bool isStrong(string password) {
   },
   {
     id: 'squeeze', title: 'Ghost words', topic: 'text', hard: 2, after: '2-8',
-    task: 'A ghost stretches its words. Write `string squeeze(string word)` so it gives back the word with every run of the same letter cut down to one letter: `hellooo` becomes `helo`. Only letters right next to each other form a run, so `banana` stays `banana`. The input is one word in small letters, with at least one letter. The tests call `cout << squeeze(word);`.',
+    task: 'A ghost stretches its words. Write `string squeeze(string word)` so it gives back the word with every run of the same letter cut down to one letter: `hellooo` becomes `helo`. Only letters right next to each other form a run, so `banana` stays `banana`. The input is one word in small letters, with at least one letter. The hidden `main()` calls `cout << squeeze(word);`.',
     starter: TEXT + String.raw`
 string squeeze(string word) {
   // Cut every run of the same letter down to one
@@ -526,7 +526,7 @@ string sharedStart(string a, string b) {
   },
   {
     id: 'short-code', title: 'Short code', topic: 'text', hard: 3, after: '4-2',
-    task: 'A spell book saves ink. The same letter several times in a row is a run, and the book writes a run as its letter and its length: `aaab` becomes `a3b1`. Write `string shortCode(string text)` so it gives back this short form. A letter that stands alone is a run of 1, and it gets its number too. A run can be long: twelve times `g` is `g12`. A letter that comes back later starts a new run, so `aba` becomes `a1b1a1`. The input is one text in small letters, without spaces and with at least one letter. The tests call `cout << shortCode(text);`.',
+    task: 'A spell book saves ink. The same letter several times in a row is a run, and the book writes a run as its letter and its length: `aaab` becomes `a3b1`. Write `string shortCode(string text)` so it gives back this short form. A letter that stands alone is a run of 1, and it gets its number too. A run can be long: twelve times `g` is `g12`. A letter that comes back later starts a new run, so `aba` becomes `a1b1a1`. The input is one text in small letters, without spaces and with at least one letter. The hidden `main()` calls `cout << shortCode(text);`.',
     starter: TEXT + String.raw`
 string shortCode(string text) {
   // Write each run as its letter and its length
@@ -675,7 +675,7 @@ vector<int> zerosLast(vector<int> bag) {
   },
   {
     id: 'lost-number', title: 'The lost key', topic: 'lists', hard: 2, after: '3-8',
-    task: 'The castle has keys with the numbers 0 to n, one of each. One key is lost, so your ring holds the other n keys, in any order. Write `int lostKey(vector<int> keys)` so it gives back the number of the lost key. For the 3 keys `3 0 1`, the castle has the numbers 0 to 3, and 2 is lost. The lost key can also be 0 or n itself. There is at least one key on the ring. The input is n, then the n numbers on the ring. The tests call `cout << lostKey(keys);`.',
+    task: 'The castle has keys with the numbers 0 to n, one of each. One key is lost, so your ring holds the other n keys, in any order. Write `int lostKey(vector<int> keys)` so it gives back the number of the lost key. For the 3 keys `3 0 1`, the castle has the numbers 0 to 3, and 2 is lost. The lost key can also be 0 or n itself. There is at least one key on the ring. The input is n, then the n numbers on the ring. The hidden `main()` calls `cout << lostKey(keys);`.',
     starter: LISTS + String.raw`
 int lostKey(vector<int> keys) {
   // Which number from 0 to n is not in keys?
@@ -777,7 +777,7 @@ bool oneWay(vector<int> heights) {
   },
   {
     id: 'second-best', title: 'Silver medal', topic: 'lists', hard: 2, after: '3-8',
-    task: 'At a tournament the highest score wins gold, and the next lower score wins silver. Write `int silver(vector<int> scores)` so it gives back the silver score. Players with the same score share a medal, so for `90 90 80` the silver score is 80. When all scores are the same, nobody gets silver: give back the gold score then. Scores can be below 0, and there is at least one. The input is how many scores, then the scores. The tests call `cout << silver(scores);`.',
+    task: 'At a tournament the highest score wins gold, and the next lower score wins silver. Write `int silver(vector<int> scores)` so it gives back the silver score. Players with the same score share a medal, so for `90 90 80` the silver score is 80. When all scores are the same, nobody gets silver: give back the gold score then. Scores can be below 0, and there is at least one. The input is how many scores, then the scores. The hidden `main()` calls `cout << silver(scores);`.',
     starter: LISTS + String.raw`
 int silver(vector<int> scores) {
   // The highest score below the gold score

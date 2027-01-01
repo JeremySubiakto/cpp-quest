@@ -1,8 +1,9 @@
 // Play tab: the home screen with the map of worlds, and one page per world with its levels.
-import { esc, ic, plural, cover, ring, dayKey } from './util.js';
+import { esc, ic, md, plural, cover, ring, dayKey } from './util.js';
 import { WORLDS, LEVELS, bossOf } from './worlds.js';
 import { store, practice, isCleared, isUnlocked, worldOpen, nextLevel, clearedIn, starsIn } from './store.js';
 import { lanesHTML, homeLine } from './story.js';
+import { tr, inLang } from './words.js';
 import { show, topBar, tabBar, subBar, coinChip } from './view.js';
 
 const starIcons = (n) => [1, 2, 3].map((i) => ic('star', i <= n ? '' : 'off')).join('');
@@ -24,7 +25,7 @@ function drillLine() {
   const set = t && t.date === dayKey() && Array.isArray(t.ids) && t.ids.length ? t : null;
   const at = set ? set.i || 0 : 0, left = !cleared.length ? 0 : set ? set.ids.length - at : cleared.length === 1 && !cleared[0].boss ? 1 : 5;
   if (left < 1) return '';
-  return `<a class="link drills" href="#practice">${at ? `${plural(left, 'quick drill')} left for today` : `Today’s quick ${left === 1 ? 'drill is' : 'drills are'} waiting`}</a>`;
+  return `<a class="link drills" href="#practice">${at ? (left === 1 ? tr('1 quick drill left for today') : tr`${left} quick drills left for today`) : left === 1 ? tr('Today’s quick drill is waiting') : tr('Today’s quick drills are waiting')}</a>`;
 }
 
 export function renderHome() {
@@ -35,10 +36,10 @@ export function renderHome() {
   const open = WORLDS.filter(worldOpen).length;
   const rows = WORLDS.map((w) => {
     const wd = clearedIn(w), all = wd === w.levels.length, now = w === cw, stars = starsIn(w);
-    if (!worldOpen(w)) return `<a class="row lock" href="#world-${w.n}"><span class="lead">${w.n}</span><span class="tx"><b>${esc(w.name)}</b><span>${esc(w.topic)}</span></span><span class="end" role="img" aria-label="Locked">${ic('lock')}</span></a>`;
+    if (!worldOpen(w)) return `<a class="row lock" href="#world-${w.n}"><span class="lead">${w.n}</span><span class="tx"><b>${esc(w.name)}</b><span>${inLang(esc(w.topic))}</span></span><span class="end" role="img" aria-label="Locked">${ic('lock')}</span></a>`;
     const lead = all && !now ? `<span class="lead" role="img" aria-label="World ${w.n}, complete">${ic('check')}</span>` : ring(wd / w.levels.length, w.n);
     const at = all ? 'complete' : now ? `Level ${target.index + 1} of ${w.levels.length}` : `${wd} of ${w.levels.length} cleared`;
-    return `<a class="row ${now ? 'now' : all ? 'done' : ''}" href="#world-${w.n}">${lead}<span class="tx"><b>${esc(w.name)}</b><span>${esc(w.topic)} · ${at}</span></span>${stars ? `<span class="end" role="img" aria-label="${plural(stars, 'star')}">${ic('star')} ${stars}</span>` : ''}${ic('chev', 'chev')}</a>`;
+    return `<a class="row ${now ? 'now' : all ? 'done' : ''}" href="#world-${w.n}">${lead}<span class="tx"><b>${esc(w.name)}</b><span>${inLang(esc(w.topic))}${all && !now ? '' : ` · ${at}`}</span></span>${stars ? `<span class="end" role="img" aria-label="${plural(stars, 'star')}">${ic('star')} ${stars}</span>` : ''}${ic('chev', 'chev')}</a>`;
   }).join('');
   show(`<section class="home map">
     ${topBar('home')}
@@ -46,7 +47,7 @@ export function renderHome() {
       ${heroCard({
     tag: `World ${cw.n} · ${esc(cw.name)}`,
     eyebrow: !next ? 'All worlds complete' : done ? 'Continue' : cw.n > 1 ? 'New world' : 'Start here',
-    title: esc(target.title), h: 'h1', meta: `Level ${target.index + 1} of ${cw.levels.length} · ${esc(target.skill)}`,
+    title: inLang(esc(target.title)), h: 'h1', meta: `Level ${target.index + 1} of ${cw.levels.length} · ${inLang(esc(target.skill))}`,
     done, total: cw.levels.length, art: lanesHTML(), tale: homeLine(),
     button: `<a class="btn primary" href="#play-${target.id}">${ic('play')} ${next ? `Play level ${target.index + 1}` : 'Replay the boss'}</a>${drillLine()}`,
   })}
@@ -54,7 +55,7 @@ export function renderHome() {
         <div class="sechead"><h2 class="eyebrow" id="h-worlds">Worlds</h2><span class="eyebrow">${open} of ${WORLDS.length} open</span></div>
         <div class="card list">${rows}</div>
       </section>
-      <p class="foot"><span>Real C++ (Clang 22) runs in your browser. Your code never leaves this device.</span><span>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
+      <p class="foot"><span>${tr('Real C++ (Clang 22) runs in your browser. Your code never leaves this device.')}</span><span>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a></span></p>
     </main>
     ${tabBar('home')}
   </section>`);
@@ -66,7 +67,7 @@ export function renderWorld(w) {
   const target = w.levels.find((l) => !isCleared(l.id) && isUnlocked(l)) || boss;
   const rows = w.levels.map((l) => {
     const n = l.index + 1, cleared = isCleared(l.id);
-    const text = `<span class="tx"><b>${esc(l.title)}</b><span>${esc(l.skill)}</span></span>`;
+    const text = `<span class="tx"><b>${inLang(esc(l.title))}</b><span>${inLang(esc(l.skill))}</span></span>`;
     if (!isUnlocked(l)) return `<div class="row lock"><span class="lead">${n}</span>${text}<span class="end" role="img" aria-label="Locked">${ic('lock')}</span></div>`;
     const now = l === target && !cleared;
     const lead = cleared ? `<span class="lead" role="img" aria-label="Level ${n}, cleared">${ic('check')}</span>` : now ? ring(done / total, n) : `<span class="lead plain">${n}</span>`;
@@ -79,15 +80,15 @@ export function renderWorld(w) {
     ${subBar('#home', `World ${w.n}`, esc(w.name), coinChip())}
     <main class="wrap main">
       ${heroCard({
-    tag: esc(w.topic), eyebrow: !open ? 'Locked' : done === total ? 'World complete' : done ? 'Continue' : 'Start here',
-    title: esc(open ? target.title : w.name), h: 'h2', meta: esc(w.about || w.topic), done, total,
+    tag: inLang(esc(w.topic)), eyebrow: !open ? 'Locked' : done === total ? 'World complete' : done ? 'Continue' : 'Start here',
+    title: open ? inLang(esc(target.title)) : esc(w.name), h: 'h2', meta: inLang(md(w.about || w.topic)), done, total,
     button: open ? `<a class="btn primary" href="#play-${target.id}">${ic('play')} ${done === total ? 'Replay the boss' : target === boss ? 'Play the boss' : `Play level ${target.index + 1}`}</a>`
-      : `<p class="note">${ic('lock')}<span>Opens when you beat the World ${prev.n} boss, ${esc(bossOf(prev).title.replace(/^Boss: /, ''))}.</span></p>`,
+      : `<p class="note">${ic('lock')}<span>${tr`Opens when you finish the World ${prev.n} boss, ${esc(bossOf(prev).title.replace(/^Boss: /, ''))}.`}</span></p>`,
   })}
       <section class="side" aria-labelledby="h-levels">
         <div class="sechead"><h2 class="eyebrow" id="h-levels">Levels</h2><span class="eyebrow">${done} of ${total} cleared</span></div>
         <div class="card list">${rows}</div>
-        ${canSkip ? `<p class="foot"><span>Know this already? <a href="#play-${boss.id}">Play the boss</a> now. ${WORLDS[WORLDS.indexOf(w) + 1] ? 'Beating it opens the next world.' : 'It is the last one on the map.'}</span></p>` : ''}
+        ${canSkip ? `<p class="foot"><span>${tr`Do you know this already? Choose ${`<a href="#play-${boss.id}">Play the boss</a>`}.`} ${WORLDS[WORLDS.indexOf(w) + 1] ? tr('When you finish it, the next world opens.') : tr('It is the last one on the map.')}</span></p>` : ''}
       </section>
     </main>
   </section>`, `World ${w.n}: ${w.name}`);

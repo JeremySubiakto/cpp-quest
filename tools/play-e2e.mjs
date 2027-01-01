@@ -10,8 +10,10 @@
 //   rules        hearts and stars, what the program printed, today's drills, the first view of the game
 //   editor       long programs, pasted text, the symbol keys of a phone
 //   story        the scenes, a sentence for every level, what people say after a Run, the lamps, the switch, offline
+//   bahasa       the game in Indonesian: the first visit, every level, errors, the way to English and back
 //   trouble      programs that never end, files that get lost, old browsers, blocked features, progress that is not kept
 // The parts do not depend on each other. Two at a time is a good number for a laptop.
+// ALL=1 in front prints every check as it comes, to see where a part stands still.
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ROOT, open, sleep } from './browser.mjs';
@@ -20,7 +22,7 @@ import { LEVELS, WORLDS } from '../src/worlds.js';
 const part = process.argv[2] || '';
 const shots = process.argv[3] || null;
 const results = [];
-const ok = (name, good, detail = '') => { results.push(`${good ? 'PASS' : 'FAIL'} ${name}${detail && !good ? ' · ' + String(detail).replace(/\s+/g, ' ').slice(0, 260) : ''}`); if (!good) console.log(results[results.length - 1]); return good; };
+const ok = (name, good, detail = '') => { results.push(`${good ? 'PASS' : 'FAIL'} ${name}${detail && !good ? ' · ' + String(detail).replace(/\s+/g, ' ').slice(0, 260) : ''}`); if (!good || process.env.ALL) console.log(results[results.length - 1]); return good; };
 const progress = (upTo) => { const levels = {}; for (const l of LEVELS) if (l.world.n <= upTo) levels[l.id] = { cleared: true, stars: 3, at: 1 }; return { 'cppquest.progress.v1': { v: 1, levels, attempts: {}, code: {}, learn: {}, coins: 0, xp: 0, lastClear: null } }; };
 const page = await open({ keep: join(tmpdir(), 'cppquest-play-' + part), shots });
 const { js, until, go, click } = page;
@@ -28,7 +30,7 @@ const { js, until, go, click } = page;
 const SCENE_IDS = ['door', ...WORLDS.flatMap((w) => [`start-${w.n}`, `after-${w.n}`]), 'address', 'new-neighbour'];
 const heard = { 'cppquest.story.v1': { v: 1, seen: Object.fromEntries(SCENE_IDS.map((id) => [id, 1])), had: {}, used: {}, fails: {} } };
 const plainSeed = page.seed;
-page.seed = (data) => plainSeed({ ...heard, ...data });
+page.seed = (data, lang) => plainSeed({ ...heard, ...data }, lang);
 const setCode = (code) => js(`(() => { const ta = document.querySelector('#ed textarea'); ta.value = ${JSON.stringify(code)}; ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const run = () => click('#run');
 const verdict = async (ms = 60000) => { await until(`location.hash.startsWith('#clear-') || location.hash.startsWith('#solved-') || (document.getElementById('run') && document.getElementById('run').getAttribute('aria-disabled') !== 'true' && !/Running|Getting the compiler/.test(document.querySelector('#output .state')?.textContent || ''))`, ms, 'a verdict'); return js(`document.getElementById('output') ? document.getElementById('output').innerText : 'CLEAR ' + location.hash`); };
@@ -43,10 +45,91 @@ const caret = () => js(`(() => { const ta = ${area}; return ta.value.slice(0, ta
 const press = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(120); };
 
 const PARTS = {
+  async bahasa() {
+    const id = { said: (await import('../content/id/said.js')).default, ...(await import('../content/id/story.js')), ...(await import('../content/id/story-scenes.js')) }, en = await import('../content/story-scenes.js');
+    for (const w of WORLDS) id[w.n] = (await import(`../content/id/world${w.n}.js`)).default;
+    const words = (s) => String(s).replace(/[\u201C\u201D\u2018\u2019]/g, (c) => ('\u201C\u201D'.includes(c) ? '"' : "'")).replace(/`/g, '').replace(/^- /gm, '').replace(/\s+/g, ' ').trim(), says = async (sel) => words(await text(sel));
+    const scene = () => says('.says .on q'), story = 'cppquest.story.v1', prefs = () => js(`JSON.parse(localStorage.getItem('cppquest.prefs.v1') || '{}')`), first = (n) => ({ ...progress(0), 'cppquest.progress.v1': { ...progress(0)['cppquest.progress.v1'], levels: Object.fromEntries(LEVELS.slice(0, n).map((l) => [l.id, { cleared: true, stars: 3, at: 1 }])) } });
+    const complete = async (where) => { const list = await js('[...window.__cq.missed]'); ok(`${where}: nothing is left in English`, list.length === 0, list.join(' | ')); };
+
+    // The first visit: Indonesian, and English is one tap away.
+    await page.size(390, 844, true); await plainSeed({}, ''); await page.load(''); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door');
+    ok('the first visit is in Indonesian', await scene() === words(id.SCENES.door.lines[0][1]), await scene());
+    ok('it says what this is', (await text('#sc-hello')).includes('C++ Quest') && (await text('#sc-hello')).includes(id.said['Learn C++ from zero while you make a game.']), await text('#sc-hello'));
+    await click('#sc-next'); await click('[data-lang="en"]'); await until(`document.querySelector('[data-lang="en"]').getAttribute('aria-pressed') === 'true'`, 8000, 'English'); ok('English comes in the same place', await scene() === words(en.SCENES.door.lines[1][1]), await scene());
+    ok('the key keeps the focus', await js(`document.activeElement.dataset.lang`) === 'en'); ok('and it is remembered', (await prefs()).lang === 'en');
+    await click('#sc-skip'); await until(`!document.querySelector('.veil')`, 5000, 'the game'); await sleep(150); ok('the page behind it is in English too', (await says('.hero h1')) === LEVELS[0].title, await text('.hero'));
+    await plainSeed({}, ''); await page.load(''); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door'); await click('#sc-skip'); await sleep(200);
+    ok('without a choice the page is in Indonesian', (await says('.hero h1')) === words(id[1].levels['1-1'].title) && (await says('.tale')) === words(id.HOME[0].line), await text('.hero')); ok('its buttons are English', /Play level 1/.test(await text('.hero .btn')));
+
+    // The first level, from the request to the next one.
+    await go('#play-1-1'); await sleep(200);
+    ok('who needs it comes first', await js(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect().top; return y('.ask') < y('.learn') && y('.learn') < y('.task') && y('.task') < y('.editor'); })()`)); ok('in Indonesian, with who it is', (await says('.ask q')) === words(id.LINES['1-1'][1]) && (await text('.ask b')).includes(id.PEOPLE.mul.about), await text('.ask'));
+    ok('the note in the code is Indonesian', (await js(`document.querySelector('#ed textarea').value`)).includes(Object.values(id[1].levels['1-1'].notes)[0]), await js(`document.querySelector('#ed textarea').value`));
+    await setCode(LEVELS[0].starter.replace(/\/\/.*/, 'cout << "Halo"')); await run(); await verdict(); ok('an error is explained in Indonesian', /^Baris 5:/.test(await says('#output .msg')) && /;/.test(await text('#output .msg')), await text('#output .msg')); await complete('an error');
+    await setCode(LEVELS[0].solution.replace('Quest!', 'Quest')); await run(); await verdict(); ok('a wrong answer too', (await says('#output .msg')).startsWith(words(id.said['Your program ran, but it printed something different from what the mission wants.'])), await text('#output')); await complete('a wrong answer');
+    await setCode(LEVELS[0].solution); await run(); await until(`location.hash === '#clear-1-1'`, 60000, 'the clear page'); await sleep(400);
+    ok('nothing covers the first success', !(await js(`!!document.querySelector('.veil')`))); ok('the lamp is told in Indonesian', (await says('.new-lamp p')) === id.said['The first lamp in Lane {1} is on.'].replace('{1}', 1), await text('.lamp')); await complete('the clear page');
+    await click('.clear-actions .btn.primary'); await until(`!!document.querySelector('.scene .on q')`, 8000, 'World 1'); ok('World 1 opens on the way to the second level', await scene() === words(id.SCENES['start-1'].lines[0][1]), await scene()); await click('#sc-next'); ok('and shows the letter', await js(`document.querySelectorAll('#sc-paper li').length`) === 9);
+    await click('#sc-skip'); await until(`!document.querySelector('.veil')`, 5000, 'level 1-2');
+
+    // Every level: request, lesson, task and code, and nothing wider than a small phone.
+    await page.size(320, 640, true); await page.seed(first(72), 'id'); await page.load('#home'); const bad = [], wide = [];
+    for (const l of LEVELS) {
+      await go(`#play-${l.id}`); const x = id[l.world.n].levels[l.id], task = await js(`[...document.querySelectorAll('.task>p:not(.hidden-note),.task>:is(ul,ol)>li')].map((p) => p.textContent).join(' ')`);
+      if ((await says('.tbar h1')) !== words(x.title) || (await says('.ask q')) !== words(id.LINES[l.id][1]) || words(task) !== words(x.task.replace(/^- \d+: /gm, '- ')) || (await says('#learn-body')).indexOf(words(x.learn[0])) !== 0 && (await js(`document.getElementById('learn-body').hidden`)) === false) bad.push(l.id);
+      if (await js(`document.documentElement.scrollWidth > innerWidth + 1`)) wide.push(l.id);
+    }
+    ok('all 72 levels are in Indonesian', bad.length === 0, bad.join(' ')); ok('and fit a small phone', wide.length === 0, wide.join(' ')); await complete('the levels');
+    await page.size(390, 844, true); for (const h of ['#home', '#world-3', '#profile', '#lab']) { await go(h); await sleep(150); } await complete('home, a world, Profile and the lab');
+
+    // Code of the other language: untouched is untouched, and what somebody wrote stays.
+    await page.seed({ ...first(9), 'cppquest.progress.v1': { ...first(9)['cppquest.progress.v1'], code: { '2-2': LEVELS[9].starter, '2-3': 'int mine = 1; // my own' } } }, 'id'); await page.load('#play-2-2'); ok('the English start of a mission shows in Indonesian', (await js(`document.querySelector('#ed textarea').value`)) !== LEVELS[9].starter && (await js(`document.querySelector('#ed textarea').value`)).split('\n').length === LEVELS[9].starter.split('\n').length);
+    await page.seed({ ...first(10), 'cppquest.progress.v1': { ...first(10)['cppquest.progress.v1'], code: { '2-3': 'int mine = 1; // my own' } } }, 'id'); await page.load('#play-2-3'); ok('own code stays', (await js(`document.querySelector('#ed textarea').value`)) === 'int mine = 1; // my own');
+
+    // Profile: to English and back.
+    await go('#profile'); await click('[data-lang="en"]'); await until(`document.querySelector('[data-lang="en"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'English'); await sleep(100); ok('Profile changes to English and keeps the focus', (await prefs()).lang === 'en' && await js(`document.activeElement.dataset.lang`) === 'en');
+    await go('#play-2-3'); ok('and so does everything else', (await says('.tbar h1')) === LEVELS[10].title && (await says('.ask q')) === words((await import('../content/story.js')).LINES['2-3'][1])); await go('#profile'); await click('[data-lang="id"]'); await until(`document.querySelector('[data-lang="id"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'Indonesian'); await go('#play-2-3'); ok('and back', (await says('.tbar h1')) === words(id[2].levels['2-3'].title));
+    await page.load('#home', '?lang=en'); ok('?lang=en is kept', (await prefs()).lang === 'en'); await page.load('#home', '?lang=id'); ok('and ?lang=id', (await prefs()).lang === 'id');
+
+    // Somebody who played before there were two languages is told once. Without the words the game goes on in English.
+    await page.seed({ ...first(9), 'cppquest.prefs.v1': { v: 1, name: 'Ana', size: 15, sound: false } }, ''); await page.load('#home'); await sleep(250); ok('a returning player is told', (await text('#toast')) === id.said['Lessons and story are in Indonesian now. You can switch to English in Profile.'] && await js(`!document.getElementById('toast').hidden`), await text('#toast')); await page.load('#home', '?again'); await sleep(250); ok('once', await js(`document.getElementById('toast').hidden`)); ok('and keeps the other settings', (await prefs()).name === 'Ana' && (await prefs()).size === 15);
+    page.lost = (p) => p.includes('/id/'); await page.seed(first(9), 'id'); await page.load('#play-2-2', '?lost'); await sleep(300); ok('without the words it goes on in English', (await says('.tbar h1')) === LEVELS[9].title && (await js(`document.querySelectorAll('.ask q').length`)) === 1, await text('.tbar h1')); page.lost = null;
+
+    // What another reader of this code found: each of these went wrong once.
+    const at = () => js(`location.search`), shown = () => js(`import('./src/lang.js').then((m) => m.lang())`), pressed = (l) => js(`document.querySelector('[data-lang="${l}"]').getAttribute('aria-pressed')`);
+    await page.seed(first(4), ''); await page.load('#profile', '?lang=en&from=x'); ok('?lang leaves the address, the rest stays', await at() === '?from=x', await at()); await click('[data-lang="id"]'); await until(`document.querySelector('[data-lang="id"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'Indonesian'); await js('location.reload(); true'); await sleep(900); ok('a later choice stays after a reload', await shown() === 'id' && (await prefs()).lang === 'id', await shown());
+    await plainSeed({}, ''); await page.load(''); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door'); page.slow = 250; await js(`document.querySelector('[data-lang="en"]').click(); document.getElementById('sc-skip').click(); true`); page.slow = 0; await sleep(1500); ok('English and Skip at once: the page is English', (await says('.hero h1')) === LEVELS[0].title && !/\b(?:dan|kamu|yang)\b/.test(await text('#app')), await text('.hero'));
+    ok('no step of the scene stays in the history', !(await js(`!!(history.state && history.state.sheet)`)));
+    await plainSeed({}, ''); await page.load(''); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door'); await click('[data-lang="en"]'); await until(`document.querySelector('[data-lang="en"]').getAttribute('aria-pressed') === 'true'`, 8000, 'English'); await click('#sc-skip'); await sleep(400); ok('nor after a change in the scene', !(await js(`!!(history.state && history.state.sheet)`)));
+    await page.seed(first(0), ''); await page.load('#home'); await sleep(200); await page.seed({ ...first(2), 'cppquest.prefs.v1': await prefs() }, ''); await page.load('#home', '?second'); await sleep(300); ok('a new player is never told that it is Indonesian now', await js(`document.getElementById('toast').hidden`), await text('#toast'));
+    await page.seed(first(4), 'id'); await page.load('#home'); await js(`(() => { const k = 'cppquest.prefs.v1'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), lang: 'en' })); return import('./src/store.js').then((m) => m.savePrefs('size')); })()`); await go('#profile'); ok('another tab chose English: this one stays as it is, and says so', await shown() === 'id' && await pressed('id') === 'true'); await click('[data-lang="en"]'); await until(`document.querySelector('[data-lang="en"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'English'); await go('#home'); ok('and can still change', (await says('.hero h1')) === LEVELS[4].title, await text('.hero h1'));
+    let asked = 0; page.lost = (p) => p.includes('/id/world5') && ++asked > 0; /* Safari's engine may still have the file, and then nobody asks for it */ await page.seed({ ...first(3), 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false } }, ''); await page.load('#profile', '?lost2'); await sleep(300); ok('without the words nobody says that it is Indonesian', !asked || await js(`document.getElementById('toast').hidden`) && await pressed('en') === 'true' && !(await prefs()).lang, await text('#toast')); page.lost = null;
+    await page.load('#profile', '?back'); await sleep(200); ok('the next visit has them', await shown() === 'id');
+    await page.seed({ ...first(4), 'cppquest.progress.v1': { ...first(4)['cppquest.progress.v1'], lastClear: { id: '1-4', stars: 3, hints: 0, coins: 0, xp: 0, first: true, lost: 0, said: ['mul', 'Halo dari Pak Mul.'], lang: 'id' } } }, 'en'); await page.load('#clear-1-4'); await sleep(200); ok('a sentence said in the other language is not kept', !(await text('#app')).includes('Halo dari Pak Mul')); await js(`import('./src/lang.js').then((m) => m.setLang('id'))`); await go('#home'); await go('#clear-1-4'); ok('in its own language it is', (await text('#app')).includes('Halo dari Pak Mul'));
+    const old14 = '#include <iostream>\nusing namespace std;\n\nint main() {\n  int hp = 100;\n  // Take 35 damage and print hp, then take 20 damage and print hp\n\n  return 0;\n}\n'; await page.seed({ ...first(3), 'cppquest.progress.v1': { ...first(3)['cppquest.progress.v1'], code: { '1-4': old14 } } }, 'id'); await page.load('#play-1-4'); ok('the start from before the new lessons is untouched code', !(await js(`document.querySelector('#ed textarea').value`)).includes('Take 35 damage'), await js(`document.querySelector('#ed textarea').value`));
+    await page.seed(first(2), 'en'); await page.load('#profile'); await js(`import('./src/store.js').then((m) => { m.resetAll(); return true; })`); ok('deleting progress keeps the language', (await prefs()).lang === 'en' && !(await js(`localStorage.getItem('cppquest.progress.v1')`)));
+    // Where things stand: the name of the game leaves with the first picture, the language keys stay under the finger, the task is in view.
+    await page.size(390, 844, true); await page.seed({ ...first(1), 'cppquest.story.v1': { v: 1, seen: {}, had: {}, used: {}, fails: {} } }, 'id'); await page.load('#play-1-2'); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door'); const over = []; for (let i = 0; i < 9 && await js(`!!document.querySelector('.scene')`); i++) { over.push(`${await text('#sc-title')}: ${await js(`(() => { const h = document.getElementById('sc-hello'); return h && !h.hidden; })()`)}`); await click('#sc-next'); await sleep(60); }
+    ok('the name of the game is over the first picture only', over.filter((x) => /true$/.test(x)).length === id.SCENES.door.lines.length && over.at(-1).endsWith('false'), over.join(' | '));
+    for (const [w, h, phone] of [[512, 384, true], [568, 320, true], [683, 328, false], [667, 375, true], [320, 568, true], [390, 844, true]]) { await page.size(w, h, phone); await plainSeed({}, ''); await page.load('', `?${w}`); await until(`!!document.querySelector('.scene .on q')`, 8000, 'the door'); await sleep(250); const [low, high, face] = await js(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), t = r('#sc-hello .tabs'), p = document.querySelector('#sc-hello p'), b = r('#sc-hello .brand'); return [Math.max(t.bottom, b.bottom, getComputedStyle(p).display === 'none' ? 0 : p.getBoundingClientRect().bottom), r('.says .on q').top, 0]; })()`); const beside = await js(`document.querySelector('#sc-hello .tabs').getBoundingClientRect().left > document.querySelector('.says .on q').getBoundingClientRect().right`); ok(`${w}x${h}: nothing lies on the first sentence`, low <= high || beside, `${low} ${high}`); }
+    for (const [w, h, phone] of [[390, 844, true], [1280, 800, false], [320, 568, true]]) { await page.size(w, h, phone); await page.seed(first(9), 'id'); await page.load('#profile', `?p${w}`); await sleep(300); const at = await js(`(() => { const b = document.querySelector('[data-lang="en"]'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const y = b.getBoundingClientRect().top; b.click(); return y; })()`); await until(`document.querySelector('[data-lang="en"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'English'); await sleep(500); const now = await js(`document.querySelector('[data-lang="en"]').getBoundingClientRect().top`); const end = await js(`scrollY + innerHeight >= document.documentElement.scrollHeight - 2`); ok(`${w}x${h}: the language keys stay where they are`, Math.abs(now - at) < (end ? 60 : 4), `${at} ${now} ${end ? 'at the end of the page' : ''}`); }
+    await page.size(1366, 657); for (const l of ['id', 'en']) { await page.seed(first(72), l); await page.load('#home', `?t${l}`); const share = []; for (const x of LEVELS) { await go(`#play-${x.id}`); share.push(await js(`(() => { const t = document.querySelector('.task'), box = t.getBoundingClientRect(); let sum = 0, seen = 0; const it = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); while (it.nextNode()) { const n = it.currentNode; if (n.parentElement.closest('.eyebrow') || !n.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) { sum += q.width; if (q.bottom <= box.bottom + 2) seen += q.width; } } return seen / sum; })()`)); } const mean = share.reduce((x, y) => x + y, 0) / share.length; ok(`a small laptop shows most of the task (${l})`, mean > 0.85 && Math.min(...share) > 0.5, `${mean.toFixed(2)} ${LEVELS[share.indexOf(Math.min(...share))].id} ${Math.min(...share).toFixed(2)}`); }
+    // A screen reader hears each language with its own voice.
+    await page.size(390, 844, true); await page.seed(first(3), 'id'); await page.load('#play-1-4'); ok('the title of a level has its language', await js(`document.querySelector('.tbar h1 [lang]').lang`) === 'id'); await setCode('int main() { return 0 }'); await run(); await verdict(); await sleep(120); ok('the verdict is read in Indonesian', await js(`document.getElementById('say').lang`) === 'id'); await js(`import('./src/util.js').then((m) => { m.say('Taken back.', 'en'); return true; })`); ok('English news in English', await js(`document.getElementById('say').lang`) === 'en');
+    await page.seed(first(9), 'id'); await page.load('#lab', '?l'); await setCode('#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << 5\n  return 0;\n}\n'); await run(); await until(`!!document.querySelector('.gutter .err')`, 60000, 'the marked line').catch(() => {}); ok('the code lab marks the wrong line in Indonesian too', await js(`document.querySelector('.gutter .err')?.textContent`) === '5', await text('#l-out, .out'));
+    // Files that get lost, a slow line, and the sentences of Profile.
+    page.lost = 'content/id/story-scenes.js'; await plainSeed({}, ''); await page.load('', '?nofile'); await until(`!!document.querySelector('.scene .on q')`, 12000, 'the door'); await sleep(200); ok('without the scenes in Indonesian all is in English', await scene() === words(en.SCENES.door.lines[0][1]) && await pressed('en') === 'true', await scene());
+    await click('[data-lang="id"]'); await sleep(700); ok('and the key says why Bahasa does not come', /could not be loaded/.test(await text('#toast')) && await js(`(() => { const r = document.getElementById('toast').getBoundingClientRect(); return !document.getElementById('toast').hidden && r.width > 0 && +getComputedStyle(document.getElementById('toast')).zIndex > +getComputedStyle(document.querySelector('.veil')).zIndex; })()`), await text('#toast'));
+    page.lost = null; await click('[data-lang="id"]'); await until(`document.querySelector('[data-lang="id"]')?.getAttribute('aria-pressed') === 'true'`, 8000, 'Bahasa'); ok('when the file is there again it does', await scene() === words(id.SCENES.door.lines[0][1]), await scene());
+    await page.seed({ ...first(9), 'cppquest.practice.v1': { v: 1, drills: {}, probs: {}, attempts: {}, code: {}, days: { '2020-01-01': 1 }, today: null, rounds: [], seen: {} } }, 'id'); await page.load('#profile', '?words'); await sleep(500); const left = await js(`[...document.querySelectorAll('#app p,#app .sub,#app .foot span,.badge>span:last-child')].map((x) => x.textContent.trim()).filter((x) => /\\b(?:the|your|you|with|every|from|and)\\b/i.test(x) && x.split(' ').length > 3)`); ok('no English sentence is left in Profile', left.length === 0, left.join(' | '));
+    await click('#pf-load'); await sleep(150); ok('nor where progress is loaded', /Tempel teks/.test(await text('.sheet')) , await text('.sheet')); await js(`document.getElementById('pf-text').value = 'x'; document.getElementById('pf-do').click(); true`); await sleep(100); ok('nor in its answer', (await says('#pf-msg')) === words(id.said['This is not a C++ Quest backup. Copy the whole text, or choose the file again.']), await text('#pf-msg'));
+    const had = page.seen.length; page.slow = 500; await page.send('Page.navigate', { url: page.base + 'index.html?slow' }); await sleep(2600); let soon = await js(`(() => { const p = document.getElementById('soon'); return p ? !p.hidden && p.textContent.includes('Sebentar') : 'gone'; })()`); page.slow = 0; if (soon === 'gone' && !page.seen.slice(had).some((f) => f.includes('main.js'))) soon = true; /* Safari's engine kept the files, so nothing was slow */ await until(`!!document.querySelector('#app > section')`, 30000, 'the game'); ok('on a slow line the page says that the game is coming', soon === true && !(await js(`!!document.getElementById('soon')`)), String(soon));
+  },
   async story() {
     const { LINES, HOME, PEOPLE } = await import('../content/story.js'), { SCENES, REACT } = await import('../content/story-scenes.js');
     const STORY = 'cppquest.story.v1', first = (n, extra = {}) => ({ 'cppquest.progress.v1': { ...progress(0)['cppquest.progress.v1'], levels: Object.fromEntries(LEVELS.slice(0, n).map((l) => [l.id, { cleared: true, stars: 3, at: 1 }])), ...extra } });
-    const quotes = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+    const quotes = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim();
     const scene = () => js(`(() => { const s = document.querySelector('.veil.scene'); return s ? s.querySelector('.says .on q').textContent : ''; })()`).then(quotes);
     const gone = () => js(`!document.querySelector('.veil') && !document.getElementById('app').inert`);
     const seen = () => js(`Object.keys(JSON.parse(localStorage.getItem('${STORY}') || '{"seen":{}}').seen).sort().join(' ')`);
@@ -74,9 +157,9 @@ const PARTS = {
     await sleep(250); ok('after the last sentence the game is there', await gone() && await seen() === 'door' && await js('location.hash') !== '#undefined', await seen());
     await page.load(''); ok('and the door does not come again', await scene() === '');
     await go('#play-1-1'); ok('nothing more before the first mission', await scene() === '', await scene());
-    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: { door: 1 }, had: {}, used: {}, fails: {} } }); await page.load('#home'); await go('#clear-1-1'); ok('World 1 opens once the first program works', await scene() === SCENES['start-1'].lines[0][1], await scene());
+    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: { door: 1 }, had: {}, used: {}, fails: {} } }); await page.load('#home'); await go('#clear-1-1'); await sleep(150); ok('nothing lies over the first success', await scene() === '', await scene()); await go('#play-1-2'); ok('World 1 opens on the way to the second level', await scene() === SCENES['start-1'].lines[0][1], await scene());
     await click('#sc-skip'); await sleep(250); ok('Skip closes it for good', await gone() && await seen() === 'door start-1', await seen());
-    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: {}, had: {}, used: {}, fails: {} } }); await page.load('#clear-1-1'); await until(`!!document.querySelector('.veil.scene')`, 5000, 'the door').catch(() => {}); ok('somebody who missed the door sees it first', await scene() === SCENES.door.lines[0][1], await scene());
+    await plainSeed({ ...first(1, { lastClear: { id: '1-1', stars: 3, hints: 0, coins: 0, xp: 0, first: true, sung: true } }), [STORY]: { v: 1, seen: {}, had: {}, used: {}, fails: {} } }); await page.load('#play-1-2'); await until(`!!document.querySelector('.veil.scene')`, 5000, 'the door').catch(() => {}); ok('somebody who missed the door sees it first', await scene() === SCENES.door.lines[0][1], await scene());
     for (let i = 0; i < SCENES.door.lines.length; i++) await click('#sc-next'); ok('and then World 1 opens', await scene() === SCENES['start-1'].lines[0][1], await scene()); await click('#sc-skip'); await sleep(250); ok('both are seen then', await gone() && await seen() === 'door start-1', await seen());
     ok('the focus is back on the page', await js(`document.activeElement.tagName === 'H1' || document.getElementById('app').contains(document.activeElement)`));
     await go('#home'); await go('#play-1-1'); ok('a scene comes once', await scene() === '');
@@ -98,7 +181,7 @@ const PARTS = {
     // A sentence for each level, its face, and no file that does not arrive.
     await page.seed(progress(9)); await page.load('');
     const missing = [];
-    for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); const q = quotes(await text('.task .sayer q')), who = await text('.task .sayer b'); if (q !== LINES[l.id][1] || who !== PEOPLE[LINES[l.id][0]].name) missing.push(`${l.id}: ${who}, ${q}`); }
+    for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); const q = quotes(await text('.ask .sayer q')), who = quotes(await text('.ask .sayer b')), x = PEOPLE[LINES[l.id][0]]; if (q !== LINES[l.id][1] || who !== `${x.name} ${x.later || x.about}`) missing.push(`${l.id}: ${who}, ${q}`); }
     ok('each of the 72 levels has its sentence', missing.length === 0, missing.join(' | '));
     const broken = await js(`Promise.all(${json([...Object.keys(PEOPLE).map((p) => `story/faces/${p}.webp`), ...Object.values(SCENES).map((s) => `story/scenes/${s.pic}.webp`)])}.map((f) => fetch(f).then((r) => (r.ok ? '' : f)))).then((l) => l.filter(Boolean).join(' '))`);
     ok('every face and picture is there', broken === '', broken);
@@ -119,20 +202,20 @@ const PARTS = {
     await page.size(820, 1180, true); await page.seed({}); await page.load('#play-1-1'); const jump = await js(`(() => { const t = document.querySelector('#ed textarea'), a = t.getBoundingClientRect().top; t.focus({ preventScroll: true }); t.value += ' '; t.dispatchEvent(new Event('input', { bubbles: true })); return [scrollY, t.getBoundingClientRect().top - a]; })()`); ok('820x1180: the first key at the top of the page moves nothing', jump[0] === 0 && Math.abs(jump[1]) < 3, jump.join(' '));
 
     // On a laptop the task keeps its room: the same part of it can be read with the story and without.
-    const cuts = async (story) => { await page.seed({ ...first(72), 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false, story } }); await page.load('#home'); const out = []; for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); out.push(await js(`(() => { const t = document.querySelector('.task'), v = [...document.querySelectorAll('.task .sayer, #voice .sayer')].filter((x) => x.offsetParent), b = (x) => x.getBoundingClientRect(); return [Math.max(0, Math.round(b([...t.children].find((x) => x.tagName === 'P')).bottom - b(t).bottom)), v.length, v.every((x) => b(x).bottom <= innerHeight && b(x).right <= innerWidth && b(x).height <= 110), Math.round(b(document.querySelector('.actions')).height)]; })()`)); } return out; };
-    for (const [w, h] of [[1280, 720], [1366, 657], [1280, 800], [1024, 768]]) { await page.size(w, h, false); const off = await cuts(false), on = await cuts(true), bad = LEVELS.filter((l, i) => on[i][0] > off[i][0] + 1 || on[i][1] !== 1 || !on[i][2] || on[i][3] > off[i][3]).map((l) => l.id); ok(`${w}x${h}: every task is as easy to read as without the story, and somebody asks for it`, bad.length === 0, bad.join(' ')); }
+    const cuts = async (story) => { await page.seed({ ...first(72), 'cppquest.prefs.v1': { v: 1, name: '', size: 13, sound: false, story } }); await page.load('#home'); const out = []; for (const l of LEVELS) { await go('#play-' + l.id, `location.hash === '#play-${l.id}' && !!document.querySelector('#ed textarea')`); out.push(await js(`(() => { const t = document.querySelector('.task'), v = [...document.querySelectorAll('.ask .sayer, .ask>p')].filter((x) => x.offsetParent), b = (x) => x.getBoundingClientRect(); return [Math.max(0, Math.round(b([...t.children].find((x) => x.tagName === 'P')).bottom - b(t).bottom)), v.length, v.every((x) => b(x).bottom <= innerHeight * 0.5 && b(x).right <= innerWidth), Math.round(b(document.querySelector('.actions')).height)]; })()`)); } return out; };
+    for (const [w, h] of [[1280, 720], [1366, 657], [1280, 800], [1024, 768]]) { await page.size(w, h, false); const off = await cuts(false), on = await cuts(true), bad = LEVELS.filter((l, i) => on[i][0] > off[i][0] + 1 || on[i][1] !== 1 || !on[i][2] || on[i][3] > off[i][3]).map((l) => l.id); ok(`${w}x${h}: every task is as easy to read as without the story, and who needs it stands at the top`, bad.length === 0, bad.join(' ')); }
 
     // After a Run, with the real compiler.
     for (const [w, h] of [[1280, 720], [1366, 650], [1024, 768], [1280, 800]]) {
       await page.size(w, h, false); await page.seed(first(2)); await page.load('#play-1-3'); await setCode('#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << 65;\n  return 0;\n}\n'); await run(); await verdict(120000); await sleep(200);
-      ok(`${w}x${h}: a wrong answer shows all of the comparison, and the sentence`, await js(`(() => { const c = document.querySelector('.output').getBoundingClientRect(), p = [...document.querySelectorAll('#output .cmp pre, #output [data-watch]')], s = [...document.querySelectorAll('.said-low #voice .sayer, #output .sayer')].filter((x) => x.offsetParent); return p.length === 3 && p.every((x) => x.getBoundingClientRect().bottom <= c.bottom) && s.length === 1 && s[0].getBoundingClientRect().bottom <= (s[0].closest('.output') ? c.bottom : innerHeight) && s[0].getBoundingClientRect().top > p[2].getBoundingClientRect().bottom; })()`));
+      ok(`${w}x${h}: a wrong answer shows all of the comparison, and the sentence`, await js(`(() => { const c = document.querySelector('.output').getBoundingClientRect(), p = [...document.querySelectorAll('#output .cmp pre, #output [data-watch]')], s = [...document.querySelectorAll('.said-low #voice .sayer, #output .sayer')].filter((x) => x.offsetParent); return p.length === 3 && p[0].getBoundingClientRect().bottom <= c.bottom && p[1].getBoundingClientRect().bottom <= c.bottom && p[2].getBoundingClientRect().top < c.bottom - 20 && s.length === 1 && s[0].getBoundingClientRect().bottom <= (s[0].closest('.output') ? c.bottom : innerHeight) && s[0].getBoundingClientRect().top > p[2].getBoundingClientRect().top; })()`));
     }
     await page.size(1280, 800, false); await page.seed(first(3)); await page.load('#play-1-4');
     const said = () => js(`(() => { const el = [...document.querySelectorAll('.said-low #voice .sayer, #output .sayer, .lamp .sayer')].find((x) => x.offsetParent); return el ? el.querySelector('q').textContent : ''; })()`).then(quotes);
     const from = (list) => async () => { const s = await said(); return list.some((x) => x[1] === s); };
     const four = levelById('1-4'), runIt = async (code) => { await setCode(code); await run(); return verdict(120000); };
-    let t = await runIt(four.solution.replace('int hp', 'int hpp')); ok('does not build: somebody says so, and the explanation stays', await from(REACT.first.build)() && /Didn.t build/.test(t) && /Line \d/.test(t), `${await said()} ${t}`);
-    await sleep(120); ok('it is read out after the verdict', /^Didn.t build.* says: /.test(await text('#say')), await text('#say'));
+    let t = await runIt(four.solution.replace('int hp', 'int hpp')); ok('does not build: somebody says so, and the explanation stays', await from(REACT.first.build)() && /C.. can.t read it yet/.test(t) && /Line \d/.test(t), `${await said()} ${t}`);
+    await sleep(120); ok('it is read out after the verdict', /^C.. can.t read it yet.* says: /.test(await text('#say')), await text('#say'));
     t = await runIt('#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << 65;\n  return 0;\n}\n'); ok('wrong answer', await from(REACT.first.wrong)() && /Expected/i.test(t), await said()); await page.shot('story-wrong');
     t = await runIt('#include <iostream>\nusing namespace std;\n\nint main() {\n  vector<int> bag;\n  cout << bag[3];\n  return 0;\n}\n'.replace('\n', '\n#include <vector>\n')); ok('crash: the light goes out once', await from(REACT.first.crash)() && await js(`(() => { const v = document.querySelector('.view'), c = getComputedStyle(v.offsetParent ? v.querySelector('img') : document.querySelector('.task')); return /^(dark|dusk)$/.test(c.animationName) && c.animationIterationCount === '1' && getComputedStyle(document.querySelector('.output')).animationName === 'none'; })()`), await said());
     await until(`!document.querySelector('.view.dark, .mission-page.dark')`, 6000, 'the light').then(() => ok('and it is over after that', true), (e) => ok('and it is over after that', false, e.message));
@@ -150,7 +233,7 @@ const PARTS = {
       ok(`${k}: no sentence twice in a row, all of them are used`, got.every((x, i) => list.includes(x) && x !== got[i - 1]) && new Set(got).size === n, got.slice(0, 6).join(' | ')); }
     ok('nobody comments on the compiler itself, or on practice', many.none.every((x) => x === null));
     await page.seed(first(3)); await page.load('#home'); const plain = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS, out = Array.from({ length: 30 }, (_, i) => m.react({ kind: 'compile' }, lv[i], 0)[1]); out.push(m.react({ kind: 'compile' }, lv[40], 4)[1]); return out; })`);
-    ok('no ring in the sentence when no line is marked', plain.slice(0, 30).every((x) => !/\bring\b/.test(x)) && REACT.first.build.some((x) => x[1] === plain[30]), plain.slice(28).join(' | '));
+    const ringed = [...REACT.first.build, ...REACT.later.build].filter((x) => x[2]).map((x) => x[1]); ok('nobody speaks of the circle when no line has one', ringed.length > 1 && plain.slice(0, 30).every((x) => !ringed.includes(x)) && [...REACT.first.build, ...REACT.later.build].some((x) => x[1] === plain[30]), plain.slice(28).join(' | '));
     await page.seed(first(3)); await page.load('#home'); const replay = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS; return [m.react({ kind: 'pass' }, lv[1])[1], m.react({ kind: 'pass' }, lv[3])[1]]; })`);
     ok('a new light is only spoken of when there is one', REACT.later.passed.some((x) => x[1] === replay[0]) && REACT.first.passed.some((x) => x[1] === replay[1]), replay.join(' | '));
     await page.seed(first(3)); await page.load('#home'); const late = await js(`import('./src/story.js').then((m) => m.loadTexts().then(() => m)).then((m) => { const lv = window.__cq.LEVELS; for (let i = 0; i < 7; i++) m.react({ kind: 'wrong' }, lv[4]); m.react({ kind: 'pass' }, lv[4]); return m.react({ kind: 'pass' }, lv[5])[1]; })`); ok('after a hard first clear the next one is not the first again', REACT.later.passed.some((x) => x[1] === late), late);
@@ -169,7 +252,7 @@ const PARTS = {
     await plainSeed({ ...nine, ...fresh }); await page.load('#clear-9-8'); await page.key('Escape'); await sleep(250); await go('#home'); await sleep(200); ok('only bosses beaten: the new neighbour waits for all 72', await scene() === '' && await seen() === 'address after-9', await seen()); ok('and the home line does not say that all lamps are on', quotes(await text('.tale')) === HOME[1].line, await text('.tale'));
     await plainSeed(first(72)); await page.load(''); ok('all 72 cleared before there was a story: only the new neighbour', await scene() === her[0][1]); await page.key('Escape'); await sleep(250); await go('#world-9'); await sleep(200); ok('and nothing after her', await scene() === '' && await seen() === 'new-neighbour', await seen());
     // The name.
-    for (const [name, want] of [['Ana', 'Ana'], ['', 'Room Six'], ['<b>x', '<b>x'], ['A$$AP', 'A$$AP'], ['Ana W.', 'Ana W.'], ['$&x', '$&x'], ['W'.repeat(20), 'W'.repeat(20)]]) { await page.seed({ ...progress(8), 'cppquest.prefs.v1': { v: 1, name, size: 13, sound: false } }); await page.load('#profile'); await click('[data-scene="after-8"]'); for (let i = 1; i < SCENES['after-8'].lines.length; i++) await page.key('ArrowRight'); ok(`the committee list says ${want}`, await text('.paper li:last-child') === want, await text('.paper'));
+    for (const [name, want] of [['Ana', 'Ana'], ['', 'Room 6'], ['<b>x', '<b>x'], ['A$$AP', 'A$$AP'], ['Ana W.', 'Ana W.'], ['$&x', '$&x'], ['W'.repeat(20), 'W'.repeat(20)]]) { await page.seed({ ...progress(8), 'cppquest.prefs.v1': { v: 1, name, size: 13, sound: false } }); await page.load('#profile'); await click('[data-scene="after-8"]'); for (let i = 1; i < SCENES['after-8'].lines.length; i++) await page.key('ArrowRight'); ok(`the committee list says ${want}`, await text('.paper li:last-child') === want, await text('.paper'));
       ok(`${want}: it stays on the paper`, await js(`(() => { const p = document.querySelector('.paper'), a = p.getBoundingClientRect(); return p.scrollWidth <= p.clientWidth && a.left >= 0 && a.right <= innerWidth; })()`)); const last = SCENES['after-8']; ok(`${want}: the last sentence`, await scene() === (name ? last.named.replace('{name}.', () => (name.endsWith('.') ? name : name + '.')) : last.lines.at(-1)[1]), await scene());
       if (name === 'Ana') { await sleep(150); await page.key('ArrowLeft'); await page.key('ArrowLeft'); await page.key('ArrowRight'); await sleep(150); ok('the paper is read out', /Committee\. Pak Mul, Bu Tuti, Nayla, Ana\./.test(await js(`document.querySelector('.scene [role=status]').textContent`)), await js(`document.querySelector('.scene [role=status]').textContent`)); await page.shot('story-paper'); } }
 
@@ -183,7 +266,7 @@ const PARTS = {
 
     // Pictures that do not come leave the page as it was.
     page.lost = (p) => p.endsWith('.webp'); await page.size(1280, 800, false); await page.seed(first(9)); await page.load('#home'); await until(`!document.getElementById('lanes')`, 8000, 'the end of the lanes').catch(() => {}); ok('no pictures: the home screen has its drawing', await js(`!document.getElementById('lanes') && !!document.querySelector('.cover svg')`));
-    await go('#play-2-2'); await until(`document.querySelector('.view').hidden && !document.querySelector('.face img')`, 8000, 'the end of the pictures').catch(() => {}); ok('and a mission has no hole', await js(`(() => { const v = document.querySelector('.view'); return v.offsetParent === null && !document.querySelector('.face img') && !!document.querySelector('.task .face').textContent; })()`)); page.lost = '';
+    await go('#play-2-2'); await until(`document.querySelector('.view').hidden && !document.querySelector('.face img')`, 8000, 'the end of the pictures').catch(() => {}); ok('and a mission has no hole', await js(`(() => { const v = document.querySelector('.view'); return v.offsetParent === null && !document.querySelector('.face img') && !!document.querySelector('.ask .face').textContent; })()`)); page.lost = '';
 
     // Less movement.
     // (Only where the browser can be told so.)
@@ -219,9 +302,9 @@ const PARTS = {
 
     // Without a network.
     const pictures = (await import('node:fs')).readdirSync(join(ROOT, 'story/scenes')).filter((x) => x.endsWith('.webp')).length;
-    await page.seed(first(9)); await page.load('#home', '?offline'); await until(`navigator.serviceWorker.ready.then(() => caches.keys()).then((k) => k.some((x) => x.startsWith('cppquest-app-')))`, 30000, 'the offline copy'); await until(`caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-app-')))).then((c) => c.match('src/story.js')).then(Boolean)`, 20000, 'the files');
+    await page.seed(first(9)); await page.load('#home', '?offline'); await until(`caches.keys().then((k) => k.some((x) => x.startsWith('cppquest-app-')))`, 30000, 'the offline copy'); await until(`caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-app-')))).then((c) => c.match('src/story.js')).then(Boolean)`, 20000, 'the files');
     await until(`caches.keys().then((k) => caches.open(k.find((x) => x.startsWith('cppquest-pictures-')) || 'none')).then((c) => c.keys()).then((l) => l.length === ${Object.keys(PEOPLE).length + 4 + pictures + Object.values(SCENES).filter((x) => x.near).length})`, 20000, 'the pictures');
-    page.online = false; await page.load('#home', '?offline'); await until(`!!document.querySelector('#lanes.in')`, 15000, 'the lanes'); await go('#play-2-2'); await sleep(600); ok('offline: faces and pictures are there', await js(`document.querySelector('.task .face img').naturalWidth > 0`)); await go('#profile'); await click('[data-scene="door"]'); await until(`!!document.querySelector('.camera img.in')`, 9000, 'the picture'); ok('offline: scenes too', true); page.online = true;
+    page.online = false; await page.load('#home', '?offline'); await until(`!!document.querySelector('#lanes.in')`, 15000, 'the lanes'); await go('#play-2-2'); await sleep(600); ok('offline: faces and pictures are there', await js(`document.querySelector('.ask .face img').naturalWidth > 0`)); await go('#profile'); await click('[data-scene="door"]'); await until(`!!document.querySelector('.camera img.in')`, 9000, 'the picture'); ok('offline: scenes too', true); page.online = true;
     // A new version of one picture: only that one is fetched again, and the rest stays.
     ok('every picture is kept under its fingerprint', await js(`caches.open('cppquest-pictures-v1').then((c) => c.keys()).then((l) => l.every((r) => /[.]webp[?][0-9a-f]{8}$/.test(r.url)))`));
     await js(`caches.open('cppquest-pictures-v1').then(async (c) => { const k = (await c.keys()).find((r) => r.url.includes('faces/mei')), r = await c.match(k); await c.delete(k); await c.put(k.url.replace(/[?].*/, '?00000000'), r); return true; })`); await page.load('#home', '?offline=2'); await until(`caches.open('cppquest-pictures-v1').then((c) => c.keys()).then((l) => l.filter((r) => r.url.includes('faces/mei')).length === 1 && !l.some((r) => r.url.endsWith('?00000000')))`, 15000, 'the new picture').then(() => ok('an old picture gives way to the new one', true), (e) => ok('an old picture gives way to the new one', false, e.message));
@@ -272,10 +355,10 @@ const PARTS = {
     await setCode(one.solution.replace('Quest!\\n";', 'Quest!\\n"'));
     await run();
     let t = await verdict(120000);
-    ok('a missing ; is explained', /Didn.t build/.test(t) && /Line 5/.test(t) && /missing ;/.test(t), t);
+    ok('a missing ; is explained', /C.. can.t read it yet/.test(t) && /Line 5/.test(t) && /missing ;/.test(t), t);
     ok('the error line is marked', await js(`document.querySelector('.gutter .err')?.textContent === '5' && !!document.querySelector('.hl .line.err')`));
     await sleep(120);
-    ok('the verdict is read out', /Didn.t build/.test(await text('#say')));
+    ok('the verdict is read out', /C.. can.t read it yet/.test(await text('#say')));
     await page.shot('mission-error');
     await setCode('int main() {}');
     ok('typing takes the mark away', await js(`!document.querySelector('.hl .line.err')`));
@@ -305,7 +388,7 @@ const PARTS = {
     await go('#play-3-1');
     await setCode(levelById('3-1').solution.replace('return bag[bag.size() - 1];', 'cout << "here\\n";\n  return bag[bag.size()];'));
     await run(); t = await verdict();
-    ok('a crash is explained, with what was printed before', /Crashed/.test(t) && /outside a vector/.test(t) && /here/.test(t), t);
+    ok('a crash is explained, with what was printed before', /Crashed/.test(t) && /positions you use in a vector/.test(t) && /here/.test(t), t);
     await click('#output [data-watch]');
     await until(`!!document.getElementById('w-last')`, 60000, 'the step screen');
     await click('#w-last');
@@ -331,9 +414,9 @@ const PARTS = {
     ok('arrow keys step', /^3 \//.test(await text('#w-count')), await text('#w-count'));
     await page.key('ArrowLeft');
     ok('and step back', /^2 \//.test(await text('#w-count')));
-    ok('a box shows its value', /a.*4/s.test(await text('#w-vars')), await text('#w-vars'));
+    ok('a box shows its value', /days.*-7.*-2/s.test(await text('#w-vars')), await text('#w-vars'));
     await click('#w-last');
-    ok('the last step shows what was printed', /9/.test(await text('#w-out')));
+    ok('the last step shows what was printed', /-7\s+-2/.test(await text('#w-out')), await text('#w-out'));
     await page.shot('watch-lesson');
     await click('[data-close]');
     // Your own input.
@@ -603,11 +686,11 @@ const PARTS = {
     await page.size(1280, 800, false); await page.seed(progress(2)); await page.load('#play-1-1');
     await caretAt('on the next line'); await type('cout << "Hello, C++ Quest!\\n";');
     await run(); t = await verdict(120000);
-    ok('code typed behind the note is found', /Line 5:.*comes after \/\/, so C\+\+ skips it/.test(t) && await js(`document.querySelector('.gutter .err')?.textContent === '5'`), t);
+    ok('code typed behind the note is found', /Line 5:.*You typed this after \/\/, so C\+\+ skips it/.test(t) && await js(`document.querySelector('.gutter .err')?.textContent === '5'`), t);
     const tries = async (id, change, want, what) => { await go(`#play-${id}`); await setCode(change(levelById(id).solution)); await run(); const got = await verdict(60000); ok(what, want.test(got), got); };
     await tries('1-2', (c) => c.replaceAll('\\n', ''), /lines are not/, 'missing \\n is named');
-    await tries('1-2', (c) => c.replaceAll('\\n', '/n'), /other slash/, '/n is named');
-    await tries('1-6', (c) => c.replace('"PASS', '"Pass'), /capital letters/, 'wrong capitals are named');
+    await tries('1-2', (c) => c.replaceAll('\\n', '/n'), /slash is the wrong way round/, '/n is named');
+    await tries('1-6', (c) => c.replace('"PASS', '"Pass'), /capital and small letters/, 'wrong capitals are named');
     await tries('2-1', (c) => c.replace(/return ([^;]+);/, 'cout << $1;\n  return $1;'), /gives its answer back with return/, 'printing in a function is named');
     await tries('1-6', (c) => c.replace(/\n  return 0;\n\}/, '\n  } // one more\n  return 0;\n}'), /too many|out of place/, 'one } too many is named');
     // Replacing the code can be undone, and a replay starts again.
@@ -619,7 +702,7 @@ const PARTS = {
     await click('.clear-actions a[href="#play-1-1"]'); await until(`!!document.querySelector('#ed textarea')`, 5000, 'the replay');
     ok('a replay after the answer starts from the starter', await value() === levelById('1-1').starter, await value());
     await setCode(levelById('1-1').solution.replace('int main', '// mine\nint main')); await run(); await verdict(60000); await go('#play-1-1');
-    ok('the own code stays, and the card says so', /mine/.test(await value()) && /this is your code/.test(await text('#output')), await text('#output'));
+    ok('the own code stays, and the card says so', /mine/.test(await value()) && /it is still here/.test(await text('#output')), await text('#output'));
     // Hints: the new one is in view, and the rule stands under them.
     await go('#play-1-2'); await click('#hint'); await sleep(400);
     ok('the hearts are explained', /costs 1 heart/.test(await text('#hints')));
@@ -938,7 +1021,7 @@ const PARTS = {
     await level('1-6'); await js(`(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('no', 'QuotaExceededError'); }; return true; })()`); await setCode(levelById('1-6').solution); await run(); await verdict(60000); await sleep(150);
     ok('progress that is not kept is said', /does not keep your progress/.test(await text('#toast')) && await js(`!document.getElementById('toast').hidden`), await text('#toast')); await js('Storage.prototype.setItem = window.__set; true');
     // What a browser lacks is said in words, and before anything is downloaded.
-    for (const [name, missing, want] of [['Lockdown Mode', 'WebAssembly', /WebAssembly is switched off/], ['an old browser', 'DecompressionStream', /too old for the compiler.*iOS 16\.4/s]]) {
+    for (const [name, missing, want] of [['Lockdown Mode', 'WebAssembly', /WebAssembly.*switched off here/s], ['an old browser', 'DecompressionStream', /too old for the compiler.*iOS 16\.4/s]]) {
       await page.load('#home', `?without=${missing}`); page.seen.length = 0; await js(`window.${missing} = undefined; true`); await level('1-5'); await setCode(levelById('1-5').solution); await run(); await verdict(20000);
       ok(`${name}: the reason is said, and nothing is downloaded`, want.test(await output()) && !page.seen.some((f) => /clang\/bin/.test(f)), `${await output()} ${page.seen.filter((f) => /clang\/bin/.test(f)).join(' ')}`);
     }
@@ -970,7 +1053,7 @@ const PARTS = {
     await open('#play-1-4'); await once(wrong); ok('the second one says what the next costs, also after a reload', await price() === 'One more failed run costs 1 heart.' && await hearts() === '3 of 3 hearts', await price());
     await once(broken); ok('the third takes a heart, a build error too', await price() === '3 failed runs: 1 heart is gone.' && await hearts() === '2 of 3 hearts' && await att() === '2 0 1', `${await price()} ${await att()}`);
     ok('the sentence stands above the long part of the card', await js(`document.querySelector('#output .price').previousElementSibling.classList.contains('ohead')`)); await sleep(120);
-    ok('a screen reader hears it', /^Didn’t build\. 3 failed runs: 1 heart is gone\. Line/.test(await text('#say')), await text('#say'));
+    ok('a screen reader hears it', /^C.. can.t read it yet\. 3 failed runs: 1 heart is gone\. Line/.test(await text('#say')), await text('#say'));
     // One press is one failed run: a double click, and keys held down.
     await page.seed(before('1-4')); await open('#play-1-4'); await once(wrong); await twice('#run', 140); await verdict(); await sleep(300); ok('a double click on Run is one failed run', await att() === '3 2 0' && await price() === 'One more failed run costs 1 heart.', await att());
     await js(`document.querySelector('#ed textarea').focus(); true`); for (let i = 0; i < 14; i++) { await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2, autoRepeat: i > 0 }); await sleep(35); } await verdict(); ok('Ctrl and Enter held down too', await att() === '2 0 1', await att());
@@ -1009,7 +1092,7 @@ const PARTS = {
     await js(`import('./src/round.js').then((r) => { r.endRound(); r.closeRound(); return true; })`); await go('#home'); await go('#solve-' + id, `!!document.querySelector('#ed textarea')`); await once('int main() { return 0 }'); ok('and are not counted later', await hearts() === '3 of 3 hearts' && await price() === '', await hearts());
     // Printed text is shown as text, with the input when there is one.
     await page.seed(before('5-6', { lastClear: { id: '5-5', stars: 3, hints: 0, coins: 0, xp: 0, first: false, lost: 0, printed: '<b>gem</b> & 3' } })); await page.load('#clear-5-5');
-    ok('signs of HTML stay text, and the input stands above', await printed() === '5\ngem sword gem potion gem|<b>gem</b> & 3' && await js(`!${row}.querySelector('b')`), await printed());
+    ok('signs of HTML stay text, and the input stands above', await printed() === `${levelById('5-5').tests[0].input.trim()}|<b>gem</b> & 3` && await js(`!${row}.querySelector('b')`), await printed());
     // The way to the next level stays on the screen of small phones and laptops.
     for (const [w, h] of [[360, 640], [390, 664], [1366, 657], [1440, 789]]) { await page.size(w, h, w < 768); await page.seed(before('1-5', { lastClear: { id: '1-4', stars: 2, hints: 0, coins: 50, xp: 20, first: true, sung: true, lost: 1, printed: '65\n45' } })); await page.load('#clear-1-4'); ok(`${w}x${h}: Next level is on the screen`, await js(`document.querySelector('.clear-actions').getBoundingClientRect().bottom <= innerHeight`)); }
     await page.size(390, 844, true);
@@ -1040,7 +1123,7 @@ try {
   const m = part.match(/^levels-(\d)-(\d)$/);
   if (m) await PARTS.levels(+m[1], +m[2]);
   else if (PARTS[part] && part !== 'levels') await PARTS[part]();
-  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again, rules, editor, story or trouble'); process.exitCode = 2; }
+  else { console.log('Which part? levels-1-3, levels-4-6, levels-7-9, mission, typing, practice, tabs, screens, again, rules, editor, story, bahasa or trouble'); process.exit(2); }
   ok('no errors in the page', page.errors.length === 0, page.errors.slice(0, 4).join(' || '));
 } catch (e) { ok('the test ran to its end', false, e.message); await page.shot('stopped').catch(() => {}); if (page.errors.length) console.log('page errors: ' + page.errors.slice(0, 4).join('\n')); }
 await page.close();

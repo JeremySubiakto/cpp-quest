@@ -87,7 +87,7 @@ export const problems = [
   /* ---------- Small steps ---------- */
   {
     id: 'cheap-climb', title: 'Cheap climb', topic: 'steps', hard: 1, after: '6-7',
-    task: 'Every step of a tower stair has a price in coins. You pay it when you stand on that step. You start on the ground, and each move takes you 1 or 2 steps up. The top is one step above the last priced step, and it is free. Write `int cheapClimb(vector<int> price)` so it gives back the fewest coins that bring you from the ground to the top. For the prices 7 2 3 9 that is 5: you stand only on the steps with 2 and 3. There is at least one step, and no price is below 0. The input is how many steps, then their prices from the bottom up. The tests call `cout << cheapClimb(price);`. One hidden test has 80 steps, so trying every way up is too slow.',
+    task: 'Every step of a tower stair has a price in coins. You pay it when you stand on that step. You start on the ground, and each move takes you 1 or 2 steps up. The top is one step above the last priced step, and it is free. Write `int cheapClimb(vector<int> price)` so it gives back the fewest coins that bring you from the ground to the top. For the prices 7 2 3 9 that is 5: you stand only on the steps with 2 and 3. There is at least one step, and no price is below 0. The input is how many steps, then their prices from the bottom up. The hidden `main()` calls `cout << cheapClimb(price);`. One hidden test has 80 steps, so trying every way up is too slow.',
     starter: STEPS + String.raw`
 int cheapClimb(vector<int> price) {
   // The fewest coins from the ground to the top
@@ -134,7 +134,7 @@ int cheapClimb(vector<int> price) {
   },
   {
     id: 'rob-the-row', title: 'Sleeping dragons', topic: 'steps', hard: 2, after: '6-7',
-    task: 'Dragons sleep in a row, each on its own pile of gold. When you take a pile, the dragons right next to it wake up, so you can never take two piles that are side by side. Write `int mostGold(vector<int> gold)` so it gives back the most gold you can take. For the piles 3 10 4 1 8 2 that is 18: you take 10 and 8. No pile is below 0, and an empty row gives 0. The input is how many dragons, then the gold of each one. The tests call `cout << mostGold(gold);`. One hidden test has 80 dragons, so trying every choice of piles is too slow.',
+    task: 'Dragons sleep in a row, each on its own pile of gold. When you take a pile, the dragons right next to it wake up, so you can never take two piles that are side by side. Write `int mostGold(vector<int> gold)` so it gives back the most gold you can take. For the piles 3 10 4 1 8 2 that is 18: you take 10 and 8. No pile is below 0, and an empty row gives 0. The input is how many dragons, then the gold of each one. The hidden `main()` calls `cout << mostGold(gold);`. One hidden test has 80 dragons, so trying every choice of piles is too slow.',
     starter: STEPS + String.raw`
 int mostGold(vector<int> gold) {
   // The most gold, never from two neighbors
@@ -182,7 +182,7 @@ int mostGold(vector<int> gold) {
   },
   {
     id: 'treasure-paths', title: 'Paths to the treasure', topic: 'steps', hard: 2, after: '7-1',
-    task: 'A treasure map is a grid of squares. You start in the top left square, and the treasure is in the bottom right one. Every move goes one square right or one square down. Write `long long paths(int rows, int cols)` so it gives back how many different ways lead to the treasure. With 2 rows and 3 columns there are 3: right-right-down, right-down-right and down-right-right. On a map of one square there is 1 way. Rows and columns go from 1 to 30, and the answer can be far too big for `int`. The input is the rows, then the columns. The tests call `cout << paths(rows, cols);`. In one hidden test both are 30, so walking every way is too slow.',
+    task: 'A treasure map is a grid of squares. You start in the top left square, and the treasure is in the bottom right one. Every move goes one square right or one square down. Write `long long paths(int rows, int cols)` so it gives back how many different ways lead to the treasure. With 2 rows and 3 columns there are 3: right-right-down, right-down-right and down-right-right. On a map of one square there is 1 way. Rows and columns go from 1 to 30, and the answer can be far too big for `int`. The input is the rows, then the columns. The hidden `main()` calls `cout << paths(rows, cols);`. In one hidden test both are 30, so walking every way is too slow.',
     starter: STEPS + String.raw`
 long long paths(int rows, int cols) {
   // How many ways, going only right and down
@@ -231,7 +231,7 @@ long long paths(int rows, int cols) {
   },
   {
     id: 'longest-rise', title: 'Longest rise', topic: 'steps', hard: 2, after: '6-7',
-    task: 'You walk through a hall of monsters. You may pass a monster without a fight, but each monster you fight must be stronger than the one you fought before it. Equal power is not stronger. Write `int longestRise(vector<int> power)` so it gives back the most fights you can have. For the powers 3 8 4 5 1 9 that is 4: you fight 3, 4, 5 and 9. A power can be below 0. An empty hall gives 0. The input is how many monsters, then their powers in the order you meet them. The tests call `cout << longestRise(power);`. One hidden test has 2000 monsters, so trying every choice of fights is too slow.',
+    task: 'You walk through a hall of monsters. You may pass a monster without a fight, but each monster you fight must be stronger than the one you fought before it. Equal power is not stronger. Write `int longestRise(vector<int> power)` so it gives back the most fights you can have. For the powers 3 8 4 5 1 9 that is 4: you fight 3, 4, 5 and 9. A power can be below 0. An empty hall gives 0. The input is how many monsters, then their powers in the order you meet them. The hidden `main()` calls `cout << longestRise(power);`. One hidden test has 2000 monsters, so trying every choice of fights is too slow.',
     starter: STEPS + String.raw`
 int longestRise(vector<int> power) {
   // The most fights, each stronger than the last
@@ -326,7 +326,7 @@ void teams(vector<string> names, int at, string team) {
   },
   {
     id: 'word-distance', title: 'Word distance', topic: 'steps', hard: 3, after: '6-7',
-    task: 'A spell works only when every letter is right, but you can repair a wrong word. One repair changes a letter into another one, adds a letter anywhere, or takes a letter away. Write `int wordDistance(string from, string to)` so it gives back the fewest repairs that turn `from` into `to`. From `flame` to `lamp` it takes 2: take away the `f`, then change the `e` into a `p`. Two equal words need 0. Each word has 1 to 1000 small letters. The input is the two words. The tests call `cout << wordDistance(from, to);`. One hidden test has two very long words, so trying every way to repair is too slow.',
+    task: 'A spell works only when every letter is right, but you can repair a wrong word. One repair changes a letter into another one, adds a letter anywhere, or takes a letter away. Write `int wordDistance(string from, string to)` so it gives back the fewest repairs that turn `from` into `to`. From `flame` to `lamp` it takes 2: take away the `f`, then change the `e` into a `p`. Two equal words need 0. Each word has 1 to 1000 small letters. The input is the two words. The hidden `main()` calls `cout << wordDistance(from, to);`. One hidden test has two very long words, so trying every way to repair is too slow.',
     starter: STEPS + String.raw`
 int wordDistance(string from, string to) {
   // The fewest letters to change, add or take away
@@ -465,7 +465,7 @@ vector<string> paint(vector<string> art, int row, int col, char color) {
   },
   {
     id: 'knight-moves', title: 'Knight moves', topic: 'grids', hard: 2, after: '7-6',
-    task: 'A chess knight jumps two squares in one direction and then one square to the side. From the middle of the board it can reach eight squares. Write `int knightMoves(int row, int col, int goalRow, int goalCol)` so it gives back the fewest jumps from the first square to the second one. The board has 8 rows and 8 columns, both counted from 0 to 7, and the knight may never leave it. When the two squares are the same, give back 0. A knight can reach every square of the board. The input is the four numbers. The tests call `cout << knightMoves(row, col, goalRow, goalCol);`.',
+    task: 'A chess knight jumps two squares in one direction and then one square to the side. From the middle of the board it can reach eight squares. Write `int knightMoves(int row, int col, int goalRow, int goalCol)` so it gives back the fewest jumps from the first square to the second one. The board has 8 rows and 8 columns, both counted from 0 to 7, and the knight may never leave it. When the two squares are the same, give back 0. A knight can reach every square of the board. The input is the four numbers. The hidden `main()` calls `cout << knightMoves(row, col, goalRow, goalCol);`.',
     starter: RACE + SPOT + String.raw`
 int knightMoves(int row, int col, int goalRow, int goalCol) {
   // The fewest jumps on a board of 8 by 8
@@ -528,7 +528,7 @@ int knightMoves(int row, int col, int goalRow, int goalCol) {
   },
   {
     id: 'islands', title: 'Count the islands', topic: 'grids', hard: 2, after: '7-6',
-    task: 'A pirate map shows land as `#` and water as `.`. Land squares that touch side by side belong to the same island. Touching only at a corner is not enough. Write `int countIslands(vector<string> sea)` so it gives back how many islands are on the map. A map without land has 0. The map has 1 to 50 rows and 1 to 50 columns. The input is the number of rows and columns, then the map. The tests call `cout << countIslands(sea);`.',
+    task: 'A pirate map shows land as `#` and water as `.`. Land squares that touch side by side belong to the same island. Touching only at a corner is not enough. Write `int countIslands(vector<string> sea)` so it gives back how many islands are on the map. A map without land has 0. The map has 1 to 50 rows and 1 to 50 columns. The input is the number of rows and columns, then the map. The hidden `main()` calls `cout << countIslands(sea);`.',
     starter: RACE + String.raw`
 int countIslands(vector<string> sea) {
   // Count every island once
@@ -595,7 +595,7 @@ int countIslands(vector<string> sea) {
   },
   {
     id: 'spreading-light', title: 'Light the cave', topic: 'grids', hard: 2, after: '7-6',
-    task: 'A cave is full of lamps. `*` is a lamp that burns, `o` is a dark lamp, and `.` is a place without a lamp. Every minute, each burning lamp lights the dark lamps right next to it: above, below, left and right. All of them do it at the same moment. Write `int minutesToLight(vector<string> cave)` so it gives back after how many minutes every lamp burns. When no lamp is dark at the start, give back 0. When a lamp can never get light, give back -1. The cave has at most 401 rows and 401 columns. The input is the number of rows and columns, then the cave. The tests call `cout << minutesToLight(cave);`. One hidden test is a long, winding cave, so looking at the whole cave again for every minute is too slow.',
+    task: 'A cave is full of lamps. `*` is a lamp that burns, `o` is a dark lamp, and `.` is a place without a lamp. Every minute, each burning lamp lights the dark lamps right next to it: above, below, left and right. All of them do it at the same moment. Write `int minutesToLight(vector<string> cave)` so it gives back after how many minutes every lamp burns. When no lamp is dark at the start, give back 0. When a lamp can never get light, give back -1. The cave has at most 401 rows and 401 columns. The input is the number of rows and columns, then the cave. The hidden `main()` calls `cout << minutesToLight(cave);`. One hidden test is a long, winding cave, so looking at the whole cave again for every minute is too slow.',
     starter: RACE + SPOT + String.raw`
 int minutesToLight(vector<string> cave) {
   // Start from every burning lamp at once
@@ -675,7 +675,7 @@ int minutesToLight(vector<string> cave) {
   },
   {
     id: 'flat-path', title: 'Biggest flat square', topic: 'grids', hard: 3, after: '7-6',
-    task: 'The guild wants to build a square hall. On its map, `1` is flat ground and `0` is rocky ground. Write `int biggestHall(vector<string> field)` so it gives back the side of the biggest square that has only `1` in it. A square of 3 by 3 has side 3: give back the side, not the area. When there is no flat ground, give back 0. The map has 1 to 400 rows and 1 to 400 columns. The input is the number of rows and columns, then the map. The tests call `cout << biggestHall(field);`. One hidden test is a map of 400 by 400, so checking all the ground of every possible square is too slow.',
+    task: 'The guild wants to build a square hall. On its map, `1` is flat ground and `0` is rocky ground. Write `int biggestHall(vector<string> field)` so it gives back the side of the biggest square that has only `1` in it. A square of 3 by 3 has side 3: give back the side, not the area. When there is no flat ground, give back 0. The map has 1 to 400 rows and 1 to 400 columns. The input is the number of rows and columns, then the map. The hidden `main()` calls `cout << biggestHall(field);`. One hidden test is a map of 400 by 400, so checking all the ground of every possible square is too slow.',
     starter: RACE + String.raw`
 int biggestHall(vector<string> field) {
   // The side of the biggest square with only 1 in it
@@ -1149,7 +1149,7 @@ map<string, int> countLevels(string file) {
   },
   {
     id: 'late-days', title: 'Days late', topic: 'files', hard: 2, after: '8-3',
-    task: 'The guild library lends out spell books. Write `int lateDays(string due, string back)` so it gives back how many days late a book came back. When it came back on the due day or before it, give back 0. A date is a text like `2026-03-15`: year, month, day, always with two digits for the month and the day. Both dates are in the same year, from 2001 to 2099. In those years, a year that can be divided by 4 is a leap year, and its February has 29 days, not 28. The input is the due date and the date the book came back. The tests call `cout << lateDays(due, back);`.',
+    task: 'The guild library lends out spell books. Write `int lateDays(string due, string back)` so it gives back how many days late a book came back. When it came back on the due day or before it, give back 0. A date is a text like `2026-03-15`: year, month, day, always with two digits for the month and the day. Both dates are in the same year, from 2001 to 2099. In those years, a year that can be divided by 4 is a leap year, and its February has 29 days, not 28. The input is the due date and the date the book came back. The hidden `main()` calls `cout << lateDays(due, back);`.',
     starter: STEPS + String.raw`
 int lateDays(string due, string back) {
   // Days from due to back, or 0 when it is not late

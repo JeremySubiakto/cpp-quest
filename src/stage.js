@@ -6,6 +6,7 @@
 import { esc, ic, num, say, reducedMotion, coarse } from './util.js';
 import { Engine, COMPILE_ARGS } from './engine.js';
 import { explain, crashWords } from './explain.js';
+import { tr } from './words.js';
 import { openDialog } from './view.js';
 import { prefs, savePrefs } from './store.js';
 import { play } from './sound.js';
@@ -48,12 +49,18 @@ function drawCar(g, x, y, w) { // from behind: x is the middle, y the ground lin
   g.fillStyle = '#FFE9D6'; rounded(g, -w * 0.42, -h * 0.4, w * 0.18, h * 0.13, 2); g.fill(); rounded(g, w * 0.24, -h * 0.4, w * 0.18, h * 0.13, 2); g.fill();
   g.restore();
 }
-function drawBlock(g, x, y, w) {
-  const h = w * 0.62, top = w * 0.2;
-  g.fillStyle = '#3B2C66'; g.fillRect(x - w / 2, y - h, w, h);
-  g.fillStyle = '#5A489A'; g.beginPath(); g.moveTo(x - w / 2, y - h); g.lineTo(x - w * 0.38, y - h - top); g.lineTo(x + w * 0.38, y - h - top); g.lineTo(x + w / 2, y - h); g.closePath(); g.fill();
-  g.strokeStyle = C.lav; g.lineWidth = Math.max(1, w * 0.035); g.strokeRect(x - w / 2, y - h, w, h);
-  g.beginPath(); g.moveTo(x - w / 2, y - h); g.lineTo(x - w * 0.38, y - h - top); g.lineTo(x + w * 0.38, y - h - top); g.lineTo(x + w / 2, y - h); g.stroke();
+// A parked motorbike, seen from behind. x, y: where it stands on the road. w: the width of its lane.
+function drawBike(g, x, y, w) {
+  const u = w / 10, line = Math.max(1, w * 0.035);
+  g.save(); g.translate(x, y); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = C.lav; g.lineWidth = line;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 0, u * 3.2, u * 0.7, 0, 0, 7); g.fill();
+  g.fillStyle = '#1B1030'; rounded(g, -u, -u * 3.6, u * 2, u * 3.7, u * 0.9); g.fill(); g.stroke();
+  g.fillStyle = '#5A489A'; g.beginPath(); g.moveTo(-u * 2.3, -u * 2.9); g.lineTo(-u * 1.7, -u * 6.4); g.lineTo(u * 1.7, -u * 6.4); g.lineTo(u * 2.3, -u * 2.9); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = C.bad; rounded(g, -u * 1.1, -u * 4.9, u * 2.2, u * 1.1, u * 0.4); g.fill();
+  g.fillStyle = '#3B2C66'; rounded(g, -u * 1.9, -u * 7.3, u * 3.8, u * 1.3, u * 0.6); g.fill(); g.stroke();
+  g.lineWidth = line * 1.5; g.beginPath(); g.moveTo(-u * 4, -u * 7.9); g.lineTo(-u * 1.5, -u * 7.5); g.moveTo(u * 1.5, -u * 7.5); g.lineTo(u * 4, -u * 7.9); g.stroke();
+  g.lineWidth = line; g.fillStyle = '#5A489A'; for (const k of [-1, 1]) { g.beginPath(); g.arc(k * u * 3, -u * 9, u * 0.8, 0, 7); g.fill(); g.stroke(); }
+  g.restore();
 }
 function drawCoin(g, x, y, w, spin) {
   const r = w * 0.3, k = Math.max(0.25, Math.abs(Math.cos(spin)));
@@ -100,10 +107,10 @@ function paintRoad(g, W, H, now, before, p, clock) {
     const s = spot(came ? y - 1 + p : y, x);
     const stood = before && before.rows[y] && before.rows[y][x] === ch;
     g.globalAlpha = came || stood || !before ? 1 : clamp(p * 1.5, 0, 1);
-    if (ch === '#') drawBlock(g, s.x, s.y, s.w); else if (ch === 'o') drawCoin(g, s.x, s.y, s.w, clock / 260 + x); else { g.fillStyle = C.ink; g.font = `600 ${s.w * 0.7}px "JetBrains Mono", monospace`; g.textAlign = 'center'; g.fillText(ch, s.x, s.y); }
+    if (ch === '#') drawBike(g, s.x, s.y, s.w); else if (ch === 'o') drawCoin(g, s.x, s.y, s.w, clock / 260 + x); else { g.fillStyle = C.ink; g.font = `600 ${s.w * 0.7}px "JetBrains Mono", monospace`; g.textAlign = 'center'; g.fillText(ch, s.x, s.y); }
     g.globalAlpha = 1;
   }
-  if (coming) { const s = spot(last - 1 + p / 0.55, carNow); if (met === '#') drawBlock(g, s.x, s.y, s.w); else drawCoin(g, s.x, s.y, s.w, clock / 260 + carNow); }
+  if (coming) { const s = spot(last - 1 + p / 0.55, carNow); if (met === '#') drawBike(g, s.x, s.y, s.w); else drawCoin(g, s.x, s.y, s.w, clock / 260 + carNow); }
   if (carNow >= 0) {
     const lane = carWas >= 0 ? carWas + (carNow - carWas) * ease(clamp(p * 2.4, 0, 1)) : carNow;
     const s = spot(last, lane);
@@ -130,9 +137,10 @@ function paintFlat(g, W, H, now, before, p, clock, falls) {
     if (before && /[A-Z@]/.test(ch)) { const a = find(before, ch), b = find(now, ch); if (a && b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 2) { const t = ease(clamp(p * 2.2, 0, 1)); px = a.x + (b.x - a.x) * t; py = a.y + (b.y - a.y) * t; } }
     else if (before && (y > 0 ? before.rows[y - 1] && before.rows[y - 1][x] === ch && (falls || (before.rows[y] || '')[x] !== ch) : falls && ((before.rows[0] || '')[x] !== ch || (rows[1] || '')[x] === ch))) py = y - 1 + ease(clamp(p * 1.6, 0, 1));
     const cx = ox + (px + 0.5) * size, cy = oy + (py + 0.5) * size, s = size;
-    if (ch === '#') { g.fillStyle = '#3B2C66'; rounded(g, cx - s / 2 + 1, cy - s / 2 + 1, s - 2, s - 2, s * 0.16); g.fill(); g.strokeStyle = 'rgba(178,165,255,.55)'; g.lineWidth = Math.max(1, s * 0.05); g.stroke(); }
+    if (ch === '#' && falls) drawBike(g, cx, cy + s * 0.42, s * 0.84);
+    else if (ch === '#') { g.fillStyle = '#3B2C66'; rounded(g, cx - s / 2 + 1, cy - s / 2 + 1, s - 2, s - 2, s * 0.16); g.fill(); g.strokeStyle = 'rgba(178,165,255,.55)'; g.lineWidth = Math.max(1, s * 0.05); g.stroke(); }
     else if (ch === 'o') drawCoin(g, cx, cy + s * 0.37, s, clock / 260 + x + y);
-    else if (ch === 'A' || ch === '@') { const glow = g.createRadialGradient(cx, cy, s * 0.1, cx, cy, s * 0.9); glow.addColorStop(0, 'rgba(255,111,174,.5)'); glow.addColorStop(1, 'rgba(255,111,174,0)'); g.fillStyle = glow; g.fillRect(cx - s, cy - s, s * 2, s * 2); const b = g.createLinearGradient(0, cy - s * 0.35, 0, cy + s * 0.35); b.addColorStop(0, C.peach); b.addColorStop(1, C.pink); g.fillStyle = b; g.beginPath(); g.arc(cx, cy, s * 0.34, 0, 7); g.fill(); g.fillStyle = '#2A0E1E'; g.beginPath(); g.arc(cx - s * 0.11, cy - s * 0.05, s * 0.055, 0, 7); g.arc(cx + s * 0.11, cy - s * 0.05, s * 0.055, 0, 7); g.fill(); }
+    else if (ch === 'A' || ch === '@') { const glow = g.createRadialGradient(cx, cy, s * 0.1, cx, cy, s * 0.9); glow.addColorStop(0, 'rgba(255,111,174,.5)'); glow.addColorStop(1, 'rgba(255,111,174,0)'); g.fillStyle = glow; g.fillRect(cx - s, cy - s, s * 2, s * 2); if (falls) { drawCar(g, cx, cy + s * 0.32, s * 0.84); continue; } const b = g.createLinearGradient(0, cy - s * 0.35, 0, cy + s * 0.35); b.addColorStop(0, C.peach); b.addColorStop(1, C.pink); g.fillStyle = b; g.beginPath(); g.arc(cx, cy, s * 0.34, 0, 7); g.fill(); g.fillStyle = '#2A0E1E'; g.beginPath(); g.arc(cx - s * 0.11, cy - s * 0.05, s * 0.055, 0, 7); g.arc(cx + s * 0.11, cy - s * 0.05, s * 0.055, 0, 7); g.fill(); }
     else if (ch === 'X') drawBurst(g, cx, cy, s * 0.9);
     else if (ch === '*') { g.fillStyle = C.gold; g.save(); g.translate(cx, cy); g.rotate(clock / 900); g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, r = i % 2 ? s * 0.13 : s * 0.36; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.restore(); }
     else if (ch === '^') { g.fillStyle = C.bad; g.beginPath(); g.moveTo(cx - s * 0.36, cy + s * 0.34); g.lineTo(cx, cy - s * 0.34); g.lineTo(cx + s * 0.36, cy + s * 0.34); g.closePath(); g.fill(); }
@@ -185,15 +193,15 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
   async function run() {
     const out = await Engine.run(all, (keys || '-') + '\n', COMPILE_ARGS, () => alive, { limit: 3000 });
     if (!alive || out.gone) return null;
-    if (out.failed) return { fail: `The compiler could not run. ${esc(out.error || '')}` };
-    if (out.timedOut) return { fail: 'Your program did not finish. Check that its loops can end.' };
+    if (out.failed) return { fail: `${tr('The compiler could not run.')} ${esc(out.error || '')}` };
+    if (out.timedOut) return { fail: tr('Your program did not finish. Check that its loops can end.') };
     const r = out.result;
     if (r.errors && r.errors.length) {
-      if (r.compileMs != null) { const x = explain(r.errors, code, harness); return { fail: `${x.line ? `<b>Line ${x.line}:</b> ` : ''}${x.friendly || 'The program does not build yet. Tap Run in the mission to see why.'}` }; }
-      return { fail: `Your program crashed. ${esc(crashWords(r.errors.join(' '), r.stderr, code))}` };
+      if (r.compileMs != null) { const x = explain(r.errors, code, harness); return { fail: `${x.line ? `<b>${tr`Line ${x.line}:`}</b> ` : ''}${x.friendly || tr('C++ can’t read this code yet. Close this and tap Run to see why.')}` }; }
+      return { fail: `${tr('Your program crashed.')} ${esc(crashWords(r.errors.join(' '), r.stderr, code))}` };
     }
     const pic = readPicture(r.stdout);
-    return pic.rows.length ? pic : { fail: 'Your program printed no picture. The first lines must be the rows of the road or map.' };
+    return pic.rows.length ? pic : { fail: tr('Your program printed no picture. The first lines must be the rows of the road or map.') };
   }
   function put(pic) {
     before = now; now = pic; tickAt = performance.now();
@@ -205,7 +213,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
     if (pic.notes.length) words(pic.notes.slice(0, 2).join(' '));
   }
   const goLabel = () => { $('s-go').innerHTML = state === 'playing' ? `${ic('pause')}Pause` : `${ic('play')}${state === 'paused' ? 'Go on' : state === 'over' ? 'Again' : 'Start'}`; };
-  const how = () => (coarse() ? 'Steer with the buttons.' : fourWay ? 'Move with the arrow keys. Space starts and pauses.' : 'Steer with the left and right arrow keys. Space starts and pauses.');
+  const how = () => (coarse() ? tr('Steer with the buttons.') : fourWay ? tr('Move with the arrow keys. Space starts and pauses.') : tr('Steer with the left and right arrow keys. Space starts and pauses.'));
   async function tick() {
     if (!alive || state !== 'playing') return;
     const started = performance.now();
@@ -220,7 +228,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
       const score = pic.info.score || 0;
       if (score > ((prefs.best || {})[id] || 0)) { prefs.best = { ...(prefs.best || {}), [id]: score }; savePrefs('best'); hud(); }
       note(`<h3 class="title">${pic.end === 'YOU WIN' ? 'You win' : 'Game over'}</h3>${'score' in pic.info ? `<p>${num(score)} score in ${num(keys.length)} ticks</p>` : ''}`);
-      say(`${pic.end === 'YOU WIN' ? 'You win' : 'Game over'}. Score ${score}.`);
+      say(`${pic.end === 'YOU WIN' ? 'You win' : 'Game over'}. Score ${score}.`, 'en');
       goLabel();
       return;
     }
@@ -270,7 +278,7 @@ export async function openStage({ code, harness = '', title = 'Your game', id = 
     $('s-view').addEventListener('click', (e) => { road = !road; prefs.view = road ? 'road' : 'flat'; savePrefs('view'); label(); fit(); if (e.detail) $('s-go').focus({ preventScroll: true }); }); // after a mouse click, Space starts and pauses again
   }
   state = 'loading';
-  note(`<p class="msg">${Engine.state === 'ready' ? 'Building your game…' : 'Getting the compiler…'}</p>`);
+  note(`<p class="msg">${Engine.state === 'ready' ? tr('Building your game…') : `${tr('Getting the compiler')}…`}</p>`);
   fit();
   raf = requestAnimationFrame(frame);
   const first = await run();

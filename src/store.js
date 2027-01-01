@@ -171,7 +171,15 @@ function attemptIn(box, id) {
 }
 // Ask for it again each time it is needed: a save can swap the object for the one another tab stored.
 export const attempt = (item) => attemptIn(item.kind === 'problem' ? practice.attempts : store.attempts, item.id);
-export const codeOf = (item) => { const c = (item.kind === 'problem' ? practice.code : store.code)[item.id]; return typeof c === 'string' ? c : item.starter; };
+// Still the code a mission starts with, in one of the two languages.
+const same = (list, code) => list.some((s) => s.trim() === String(code).trim());
+// Or the code it started with, or the answer it had, before the lessons were written again: known by a short mark.
+const mark = (code) => { let h = 5381; for (const c of String(code).trim()) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const OLD_STARTS = new Set('yz9i7y 1jxp345 1gemj45 1004drd 192kgep 1orputy 1gkp229 iiiu1u 17gc7xr 1lhn2q1 1j3v7fm 1rvu3uy 1ou1skn 5uucnl 13bz9di 1u5a4qb i7risl 1hehebp czzodm cartdh ynx61t k0uq3i 17wvar2 11l0wc4 hal0p8 1l3mce3 1soilii 13j6xwa uksfck i914mq rgqfya 1ohlz1p 9bw1ws z3vzy7 1bbybyn 1toa0q5 4yu3vv wgg6gp sm77v8 b2u99t 1kxc2ww 18pqtq6 12e7ow ad8seo eu4eqz 1qozx9g mv9xix 1vg2uml 1jug63n 1sum86i gh6p7r wqb7y3 10hj5mh'.split(' '));
+const OLD_ANSWERS = new Set('rw168w 1gmckfi pycjno 4s96ek 1nuf5qw 1ybf2li 9ashyd 1uwyz6k 19l05qg 8wzyz1 nkj8zc'.split(' '));
+export const untouched = (item, code) => same(item.starters || [item.starter], code) || OLD_STARTS.has(mark(code));
+export const isAnswer = (item, code) => same(item.solutions || [item.solution], code) || OLD_ANSWERS.has(mark(code));
+export const codeOf = (item) => { const c = (item.kind === 'problem' ? practice.code : store.code)[item.id]; return typeof c === 'string' && !untouched(item, c) ? c : item.starter; };
 export const saveItem = (item) => (item.kind === 'problem' ? savePractice(item.id) : save(item.id));
 export function keepCode(item, code) { (item.kind === 'problem' ? practice.code : store.code)[item.id] = code; saveItem(item); }
 export const isDone = (item) => (item.kind === 'problem' ? !!(practice.probs[item.id] && practice.probs[item.id].done) : isCleared(item.id));
@@ -243,4 +251,5 @@ export function applyBackup(b) {
 }
 export function resetAll() {
   for (const k of [PROGRESS_KEY, PRACTICE_KEY, PREFS_KEY, STORY_KEY, LAB_KEY]) { try { localStorage.removeItem(k); } catch (e) { /* blocked */ } }
+  if (prefs.lang) writeKey(PREFS_KEY, { v: 1, lang: prefs.lang });
 }

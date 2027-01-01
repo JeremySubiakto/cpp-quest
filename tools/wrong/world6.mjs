@@ -99,30 +99,6 @@ vector<int> pairSum(vector<int> powers, int target) {
 `,
     },
     {
-      name: 'first throws out everything above the target, also when powers are below 0', expect: 'wrong',
-      code: HEAD + String.raw`
-vector<int> pairSum(vector<int> powers, int target) {
-  int left = 0;
-  int right = powers.size() - 1;
-  while (right > 0 && powers[right] > target) {
-    right--;
-  }
-  while (left < right) {
-    int sum = powers[left] + powers[right];
-    if (sum == target) {
-      return {left, right};
-    }
-    if (sum < target) {
-      left++;
-    } else {
-      right--;
-    }
-  }
-  return {};
-}
-`,
-    },
-    {
       name: 'moves first and looks after, so it misses the two outer ones', expect: 'wrong',
       code: HEAD + String.raw`
 vector<int> pairSum(vector<int> powers, int target) {

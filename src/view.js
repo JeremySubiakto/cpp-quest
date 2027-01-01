@@ -65,5 +65,5 @@ export function openDialog(label, cls, html, onClose) {
   return el.firstElementChild;
 }
 // `stay`: the history has already moved (Back was used), or a new panel takes this one's place.
-export function closeDialog(stay) { const d = dialog; dialog = null; if (!d) return; d.close(); appeared(); if (stay !== true && onSheet()) history.back(); }
+export function closeDialog(stay) { const d = dialog; dialog = null; if (!d) return; const step = onSheet(); d.close(); appeared(); if (stay !== true && step) history.back(); } // looked at before: closing may draw the page again
 export const dialogOpen = () => !!dialog;

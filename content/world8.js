@@ -25,9 +25,9 @@ vector<string> split(string line) {
   return cells;
 }
 `;
-  const GIVEN = '\n// Already written, from mission 2: cuts a line at every comma.' + SPLIT;
+  const GIVEN = '\n// From 8-2: cuts a line at commas' + SPLIT;
   const ROW = String.raw`
-// One town of the report.
+// One place in the report.
 struct Row {
   string town;
   int total;
@@ -40,21 +40,24 @@ struct Row {
     {
       id: '8-1', title: 'Open a file', skill: 'reading a file', tile: 'ifstream',
       learn: [
-        'This world does SQL and Excel work in C++. A guild runs shops in several towns and keeps its sales in CSV files. A CSV file (comma-separated values) is plain text: one row per line, commas between the cells, and the column names in the first line, the header. Counting the rows under it is `SELECT COUNT(*)` in SQL, or COUNTA on one column in Excel.',
-        '`ifstream in("notes.txt");` opens the file `notes.txt` for reading. C++ looks for it in the folder where the program runs. `in` is your name for the open file. When the file name is in a box, write the box without quotes: `ifstream in(file);`. The tools for files come with `#include <fstream>`.',
-        '`getline(in, line)` reads the next whole line, spaces included, into the string box `line`. It is true when it got a line, and false when the file has ended. `while` repeats the code in its `{ }` as long as its condition is true, so `while (getline(in, line)) { ... }` runs once for every line.',
-        'To skip the header, call `getline(in, line);` once before the loop. The loop then goes on with the next line.',
-        'When there is no file with that name, C++ shows no error. Every read fails, and the loop runs zero times. So check right after you open a file. `!` means not: `if (!in)` is true when the file did not open.',
+        'The sales file is plain text, with one line for each sale. An example: `1,Lakeside,potion,3,10`. It means: on day 1, at Lakeside, somebody bought 3 potions (`potion`) for 10 each. A file like this, with commas between the parts, is called a CSV file. The data in the tests is made up. So the prices are small numbers, not real rupiah, and there are other places too, for example `Sandbay`.',
+        'The top line is different. It holds the names of the columns: `day,town,item,qty,price`. They mean day, place, item, how many, and the price of one item. This line is called the header. The header is not a sale, so you will not count it.',
+        '`ifstream in("items.txt");` opens the file `items.txt` for reading. `in` is the name you choose for the open file. If the file name is stored in the box `file`, write the name of the box without quotes: `ifstream in(file);`.',
+        '`getline(in, line)` reads one line and stores it in the box `line`. Each time you call it, it reads the next line. Call it once to skip the header. After that, the code inside `while (getline(in, line)) { ... }` runs once for each line, until all lines are read. In the example, the file has three lines: `item`, `rope` and `lamp`. The line `item` is the header, so only the other two are shown.',
+        'If the file is not there, C++ shows no error. So you check it yourself, right after you open the file: `if (!in)` means "if the file is not open". The sign `!` means "not".',
+        'A file can also have empty lines. An empty line is a text with nothing in it, and you write that as `""`. The sign `!=` means "not the same". So `if (line != "")` means "if there is something on this line".',
       ],
-      example: String.raw`ifstream in("notes.txt");
+      example: String.raw`// 3 lines: item / rope / lamp
+ifstream in("items.txt");
 if (!in) {
-  cout << "no notes.txt here\n";
+  cout << "no items.txt here\n";
 }
 string line;
+getline(in, line);
+// prints > rope, then > lamp
 while (getline(in, line)) {
   cout << "> " << line << "\n";
-}
-// prints > before every line`,
+}`,
       watch: String.raw`#include <iostream>
 #include <fstream>
 #include <string>
@@ -62,16 +65,17 @@ using namespace std;
 
 int main() {
   // First make a small file, so there is one to read.
-  // (Mission 7 of this world shows how this works.)
-  ofstream out("notes.txt");
-  out << "buy a rope\nfeed the owl\n";
+  // (Mission 8-7 shows how this works.)
+  ofstream out("items.txt");
+  out << "item\nrope\nlamp\n";
   out.close();
 
-  ifstream in("notes.txt");
+  ifstream in("items.txt");
   if (!in) {
-    cout << "no notes.txt here\n";
+    cout << "no items.txt here\n";
   }
   string line;
+  getline(in, line);
   while (getline(in, line)) {
     cout << "> " << line << "\n";
   }
@@ -83,10 +87,18 @@ int main() {
   return 0;
 }
 `,
-      task: 'The guild master asks how many sales there were. Write `int countRows(string file)` so it gives back how many rows of data the file has. The first line is the header and does not count. A blank line, with nothing in it, does not count either. A file without rows gives 0, even when it is completely empty. When there is no file with that name, give back -1. The hidden `main()` saves the input as `sales.csv` and prints what `countRows("sales.csv")` gives back. One test asks for `missing.csv`, which is not there.',
+      task: [
+        'Write the function `int countRows(string file)`. `file` is the name of the file. The result is the number of sales in that file.',
+        '- The first line is the header, so it does not count.',
+        '- An empty line does not count.',
+        '- If there are no sales, the result is 0. For a completely empty file the result is also 0.',
+        '- If the file is not there, the result is -1. One test tries this with the name `missing.csv`.',
+        '- `main()` is ready for you again, so you don\'t have to write it. The hidden `main()` saves the input as the file `sales.csv`, then prints the result of `countRows("sales.csv")`.',
+      ].join('\n'),
       starter: head('iostream', 'fstream', 'string') + String.raw`
 int countRows(string file) {
-  // Count the rows of data, or give back -1
+  // Count the sales
+  // No such file? Give back -1
   return 0;
 }
 `,
@@ -122,9 +134,9 @@ int main() {
         { input: '(empty file)\n', output: '0' },
       ],
       hints: [
-        'Work in this order: open the file, check that it opened, read the header once, then count the other lines in a `while` loop.',
-        'Right after `ifstream in(file);` comes `if (!in) { return -1; }`. A blank line is an empty text, so count a line only when `line != ""`.',
-        'Make `int rows = 0;` before the loop. The loop: `while (getline(in, line)) { if (line != "") { rows++; } }`. After it: `return rows;`',
+        'Work in this order: open the file, check that it is open, skip the header, then count the other lines in a `while` loop.',
+        'After `ifstream in(file);` write `if (!in) { return -1; }`. Then `string line;` and `getline(in, line);` to skip the header.',
+        'Make `int rows = 0;`. An empty line is the same as `""`, a text with nothing in it. The loop: `while (getline(in, line)) { if (line != "") { rows++; } }`. After the loop: `return rows;`',
       ],
       solution: head('iostream', 'fstream', 'string') + String.raw`
 int countRows(string file) {
@@ -146,27 +158,38 @@ int countRows(string file) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '8-2', title: 'Split a line', skill: 'building text letter by letter', tile: 'split', line: String.raw`clean += c;`,
+      id: '8-2', title: 'Split a line', skill: 'building text letter by letter', tile: 'split', line: 'part += c;',
       learn: [
-        'A CSV row is one long text. Before you can use its cells, you cut it at the commas. In Excel this is Text to Columns, and SQL Server has `STRING_SPLIT`. In C++ you write it once, and then you use it for every file.',
-        '`char` is a box for one letter or sign, written in single quotes: `\'a\'` or `\',\'`. `for (char c : line)` visits every letter of a text in turn, as `for (int g : gold)` did with a vector.',
-        '`cell += c;` adds the letter `c` at the end of the text in `cell`. So you can build a cell letter by letter: start with `string cell = "";` and add letters until a comma comes. At the comma the cell is complete. Store it, then empty the box with `cell = "";` for the next one.',
-        'No comma comes after the last cell, so when the loop ends, that cell is still in the box. Store it after the loop. Do this also when the line ends with a comma: then the last cell is empty, and it still counts.',
-        'Real CSV files can have a comma inside a cell, with quotes around it: `"Oak, North",5`. And in many countries Excel writes `;` between the cells. The files in this world have neither, so here you cut at every comma.',
+        'For the computer, `1,Lakeside,potion,3,10` is one long text. The price is not separate from the rest yet. The comma is the sign to look for: at each comma one part ends and the next part starts.',
+        "You read the text letter by letter. In the loop `for (char c : line)`, `line` is the text, and `c` holds one letter, digit or sign. In the next round, `c` holds the next letter. You write one letter or sign in single quotes, for example `','` for the comma.",
+        'Collect one part in the box `cell`. It starts empty: `string cell = "";`. Then `cell += c;` adds the letter `c` at the end. When you meet a comma, the part is complete. Put the text from `cell` into the list of results, `cells`. Then empty `cell` for the next part.',
+        'There is no comma after the last part. So when the loop ends, the last part is still in `cell` and not in `cells` yet. Put this last part in after the loop. The example cuts a date, `17-8-26`, at every `-`. When its loop ends, `26` is still in `part`. The line after the loop puts it into the list `parts`.',
       ],
-      example: String.raw`string code = "AB-12-C";
-string clean = "";
-for (char c : code) {
-  if (c != '-') {
-    clean += c;
+      example: String.raw`string date = "17-8-26";
+vector<string> parts;
+string part = "";
+for (char c : date) {
+  if (c == '-') {
+    parts.push_back(part);
+    part = "";
+  } else {
+    part += c;
   }
 }
-// clean is now AB12C`,
-      task: 'Every sale arrives as one line of text. Write `vector<string> split(string line)` so it gives back the cells of the line, cut at every comma. The commas are not part of any cell, but spaces are. A cell may be empty, also at the start or the end of the line, so a line with 4 commas always gives 5 cells. A line without commas gives one cell, and an empty line gives one empty cell. The input is the line. The hidden `main()` prints how many cells you gave back, then each cell between `[` and `]`, so you can see the empty ones.',
+parts.push_back(part);
+// parts: 17, 8 and 26`,
+      task: [
+        'Write the function `vector<string> split(string line)`. `line` is one line of text. The result is all the parts between the commas, from left to right.',
+        '- The commas go away. Spaces stay.',
+        '- If something was not filled in, that part is empty, but it still counts. From `2,Oakhill,,4,` you get 5 parts: the third and the fifth are empty.',
+        '- A line without a comma gives one part. A line with nothing in it gives one empty part.',
+        '- Input: one line. The hidden `main()` prints the number of parts, then each part inside `[` and `]`.',
+      ].join('\n'),
+      aside: 'In Excel, cutting a text like this is called "Text to Columns".',
       starter: head('iostream', 'string', 'vector') + String.raw`
 vector<string> split(string line) {
   vector<string> cells;
-  // Cut line at every comma
+  // Cut the line at every comma
   return cells;
 }
 `,
@@ -192,35 +215,46 @@ int main() {
         { input: '\n', output: '1\n[]' },
       ],
       hints: [
-        'The starter has `cells` for the answer. You need one more box, `string cell = "";`, for the cell you are building. In the loop, a comma means that this cell is complete. Any other letter belongs to the cell.',
-        'In the loop: `if (c == \',\') { cells.push_back(cell); cell = ""; } else { cell += c; }`',
-        'After the loop, store the last cell with `cells.push_back(cell);`, even when it is empty. Then `return cells;`',
+        'The list `cells` is already in the code. Make one more box before the loop: `string cell = "";`. Inside the loop there are two cases: `c` is a comma, or `c` is not a comma.',
+        'Inside the loop: `if (c == \',\') { cells.push_back(cell); cell = ""; } else { cell += c; }`',
+        'After the loop, put in the last part: `cells.push_back(cell);`. An empty part goes in too. Then `return cells;`',
       ],
       solution: head('iostream', 'string', 'vector') + SPLIT,
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '8-3', title: 'Keep the rows', skill: 'WHERE with stoi', tile: 'WHERE', line: String.raw`int x = stoi(a), y = stoi(b);`,
+      id: '8-3', title: 'Only the big sales', skill: 'choosing rows, text to number', tile: 'WHERE', line: 'int m = stoi(monday);',
       learn: [
-        '`WHERE` in SQL, or a filter in Excel, keeps only the rows that pass a test. This mission is `SELECT item FROM sales WHERE qty >= 5`, with any number in place of the 5. In C++, `WHERE` is an `if` inside the loop that reads the rows.',
-        '`split` from the last mission is already in the starter: `vector<string> cells = split(line);` cuts a row into its cells. The columns are `day,town,item,qty,price`, and positions start at 0, so `cells[0]` is the day and `cells[2]` is the item.',
-        'Every cell is text, even when it looks like a number. `stoi(cell)` turns it into an `int`, like VALUE in Excel or `CAST` in SQL: `stoi("12")` is the number 12. The name is short for "string to int".',
-        'Compare numbers only after `stoi`. Text is compared letter by letter, as in a dictionary, so the text `"9"` comes after the text `"12"`, because 9 comes after 1.',
-        '`stoi` needs a text that starts with a number. `stoi("qty")` stops the program with a crash, and so does an empty text. So read the header line before the loop and do not use it.',
+        'Some people buy 1 item, others buy 12 at once. You need only the big sales. The loop reads all the lines one by one. An `if` inside the loop chooses which lines you keep.',
+        'The function `split` from mission 8-2 is already in the code. `vector<string> cells = split(line);` cuts one line. If the line is `1,Lakeside,potion,8,10`, then `cells[2]` is `potion` and `cells[3]` is `8`. Positions count from 0.',
+        'Everything in `cells` is still text, even when it looks like a number. `stoi` turns a text into a whole number: `stoi("12")` gives the number 12. The name is short for "string to int".',
+        'In the example, 12 ropes were sold on Monday and 3 on Tuesday, but both are still text. `+` puts two texts one after the other, so you get `123`. After `stoi` they are numbers, and `+` gives 15. You also need a number to compare with `>=`: C++ cannot compare a text with a number.',
+        '`stoi` needs a text that starts with a number. If it gets the name of a column, like `stoi("qty")`, your program stops with an error. That is why you skip the header before the loop, as in mission 8-1.',
       ],
-      example: String.raw`string a = "9", b = "12";
-// text: 9 comes after 12
-cout << (a > b) << "\n";
-int x = stoi(a), y = stoi(b);
-// numbers: 9 is smaller
-cout << (x > y) << "\n";
-cout << x + y << "\n";
-// prints 1 (true), 0 (false), 21`,
-      task: 'The guild wants to see its big sales. Write `vector<string> bigSales(string file, int minQty)` so it gives back the item of every row whose qty is at least `minQty`, in the order of the file. The same item may come more than once. When no row passes, give back an empty vector. The file has the columns `day,town,item,qty,price` under a header line, and no blank lines. The input is `minQty`, then the file. The hidden `main()` saves the file as `sales.csv`, calls your function, and prints how many items you gave back, then the items, one per line.',
+      example: String.raw`string monday = "12";
+string tuesday = "3";
+// text is joined: prints 123
+cout << monday + tuesday << "\n";
+int m = stoi(monday);
+int t = stoi(tuesday);
+// numbers are added: prints 15
+cout << m + t << "\n";
+// prints busy Monday
+if (m >= 10) {
+  cout << "busy Monday\n";
+}`,
+      task: [
+        'Write the function `vector<string> bigSales(string file, int minQty)`. `file` is the name of the file, and `minQty` is the limit, for example 5. The result is the item from each sale of `minQty` pieces or more.',
+        '- The columns are `day,town,item,qty,price`. The name of the item is in `item`, and how many were sold is in `qty`.',
+        '- The first line is the header. There are no empty lines.',
+        '- Keep the order of the file. If an item has two big sales, it is in the result twice.',
+        '- If no sale is big enough, the result is an empty vector.',
+        '- Input: the limit, then the text of the file. The hidden `main()` saves that file as `sales.csv`, then prints how many items you found. After that come their names, one per line.',
+      ].join('\n'),
       starter: head('iostream', 'fstream', 'string', 'vector') + GIVEN + String.raw`
 vector<string> bigSales(string file, int minQty) {
   vector<string> items;
-  // Keep the item of every row with enough qty
+  // Keep items with minQty or more
   return items;
 }
 `,
@@ -252,9 +286,9 @@ int main() {
         { input: '3\n' + SALES + '4,Sandbay,rope,3,5\n', output: '1\nrope' },
       ],
       hints: [
-        'The loop is the one from mission 1: open the file, read the header once, then `while (getline(in, line))`. Inside the loop, cut the line into cells and look at the qty.',
-        'Count the columns from 0: the item is `cells[2]` and the qty is `stoi(cells[3])`. "At least" is `>=`. If the program crashes, check that you skip the header line: `stoi` cannot read `qty`.',
-        'In the loop: `vector<string> cells = split(line);`, then `if (stoi(cells[3]) >= minQty) { items.push_back(cells[2]); }`. After the loop: `return items;`',
+        'Start as in mission 8-1: open the file, skip the header, then `while (getline(in, line))`. Inside the loop, cut the line with `split`, then look at how many were sold.',
+        'The name of the item is in `cells[2]`. How many were sold is `stoi(cells[3])`. "Or more" is written `>=`. If the program stops with an error, check that you skipped the header.',
+        'Inside the loop: `vector<string> cells = split(line);`, then `if (stoi(cells[3]) >= minQty) { items.push_back(cells[2]); }`. After the loop: `return items;`',
       ],
       solution: head('iostream', 'fstream', 'string', 'vector') + SPLIT + String.raw`
 vector<string> bigSales(string file, int minQty) {
@@ -275,27 +309,35 @@ vector<string> bigSales(string file, int minQty) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '8-4', title: 'Group and add', skill: 'GROUP BY with a map', tile: 'GROUP BY', line: String.raw`stock["rope"] += 5;`,
+      id: '8-4', title: 'Money for each place', skill: 'adding up with a map', tile: 'GROUP BY', line: String.raw`stock["rope"] += 5;`,
       learn: [
-        '`GROUP BY` puts the rows of each town together, and `SUM` adds them up. This mission is `SELECT town, SUM(qty * price) FROM sales GROUP BY town`. In Excel you would use SUMIF or a PivotTable.',
-        'In C++ a `map` is your `GROUP BY`. It has one key per group, and the value is the total of that group so far. In World 5, `counts[w]++` added 1 for every word. `totals[town] += amount;` adds any number you like.',
-        'A key that is not in the map yet starts at 0, so the first sale of a town needs no special care. The rows may come in any order, because each row adds to the key of its own town.',
-        'After the last row the map holds one total per town, with the towns from A to Z.',
+        'You need one total for Lakeside, one for Oakhill, and so on. One `map` can hold them all, like when you counted words in mission 5-5. The left column is the name of the place, and the right column is its money.',
+        '`totals[town] += amount;` adds money to one place. `totals` is the map, `town` is the name of the place, and `amount` is the money from one sale. If somebody buys 3 potions for 10 each, `amount` is 30.',
+        'A place that is not in the map yet starts at 0. So the first sale at a place needs no extra code. In the example below, `stock` is a map with items and how many there are. `"rope"` starts at 0, then gets 5 and later 4 more. At the end it has 9.',
+        'The example ends with the loop `for (auto p : stock)`, which shows everything in the map. `p` is one row of the map: `p.first` is the left side and `p.second` is the right side. The order is always from A to Z.',
       ],
       example: String.raw`map<string, int> stock;
 stock["rope"] += 5;
 stock["lamp"] += 2;
 stock["rope"] += 4;
+// prints lamp 2, then rope 9
 for (auto p : stock) {
   cout << p.first << " ";
   cout << p.second << "\n";
-}
-// prints lamp 2, then rope 9`,
-      task: 'The guild wants to know what each town earned. Write `map<string, int> totalByTown(string file)` so it gives back a map from each town to the sum of its sales. One row is one sale, worth qty times price. A file with only the header gives an empty map. The file has the columns `day,town,item,qty,price` under a header line, and no blank lines. The hidden `main()` saves the input as `sales.csv`, calls your function, and prints how many towns are in the map, then each town and its total, from A to Z.',
+}`,
+      task: [
+        'Write the function `map<string, int> totalByTown(string file)`. `file` is the name of the file. The result is a map: on the left the name of the place, on the right all the money from that place.',
+        '- The columns are `day,town,item,qty,price`. The name of the place is in `town`.',
+        '- The money from one sale is how many were sold times the price: `qty` times `price`.',
+        '- The first line is the header. There are no empty lines.',
+        '- If there are no sales, the result is an empty map.',
+        '- The hidden `main()` saves the input as `sales.csv` and prints how many places there are. Then it prints each place with its money, from A to Z.',
+      ].join('\n'),
+      aside: 'In SQL, a language for asking questions to a database, you do this with `SUM` and `GROUP BY`.',
       starter: head('iostream', 'fstream', 'string', 'vector', 'map') + GIVEN + String.raw`
 map<string, int> totalByTown(string file) {
   map<string, int> totals;
-  // Add qty times price to the total of each row's town
+  // Add up the money of each place
   return totals;
 }
 `,
@@ -324,9 +366,9 @@ int main() {
         { input: SALES + '5,Oakhill,rope,3,5\n5,Oak,rope,2,5\n6,Oakhill,gem,1,8\n', output: '2\nOak 10\nOakhill 23' },
       ],
       hints: [
-        'Read the rows as in the last mission. Each row changes one key of the map. Which key is it, and what do you add to it?',
-        'In the loop, after the `split`: `int amount = stoi(cells[3]) * stoi(cells[4]);`. The town is `cells[1]`.',
-        'Then add it: `totals[cells[1]] += amount;`. After the loop: `return totals;`',
+        'Read the file as in mission 8-3. From each line you need two things: the name of the place, and the money from that sale.',
+        'Inside the loop, after `split`: `int amount = stoi(cells[3]) * stoi(cells[4]);`. The name of the place is in `cells[1]`.',
+        'Then add it to that place: `totals[cells[1]] += amount;`. After the loop: `return totals;`',
       ],
       solution: head('iostream', 'fstream', 'string', 'vector', 'map') + SPLIT + String.raw`
 map<string, int> totalByTown(string file) {
@@ -346,27 +388,37 @@ map<string, int> totalByTown(string file) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '8-5', title: 'Look it up', skill: 'JOIN with a map', tile: 'JOIN', line: String.raw`cout << level.count("Bo") << "\n";`,
+      id: '8-5', title: 'Look up the price', skill: 'looking things up in a map', tile: 'JOIN', line: 'if (menu.count(want)) {',
       learn: [
-        'The sales are in one file and the prices in another, and the item name links them. In SQL this mission is `SELECT SUM(qty * price) FROM sales JOIN prices ON sales.item = prices.item`. In Excel you would use VLOOKUP or XLOOKUP.',
-        'In C++ you use two loops, one after the other, and each file gets its own `ifstream` with its own name. The first loop reads the whole price file into a map from item to price: `prices[cells[0]] = stoi(cells[1]);`. The second loop reads the sales and looks up each item in that map.',
-        'Take care with an item that has no price. VLOOKUP shows #N/A. In C++, reading `prices["dagger"]` gives no error: it quietly adds the key `dagger` with the value 0 to the map, and you get that 0. A sum does not change when you add 0, but an average or a printed price list would be wrong.',
-        'So ask first. `prices.count(item)` is 1 when the key is there and 0 when it is not, and it adds nothing. `if (prices.count(item))` leaves out every sale without a price, like `INNER JOIN`.',
+        'The sales file has the item and how many were sold, for example `potion,3`. The price file has the item and its price, for example `potion,10`. The name of the item is in both files. With that name you can find the price: 3 times 10 is 30.',
+        'Read the price file first, and store all the prices in the map `prices`: the item on the left, its price on the right. Cut each line with `split`, then write `prices[cells[0]] = stoi(cells[1]);`. After that, open the sales file, and look up the price for each sale in that map. The second file needs its own name in the code. Here we call the first one `priceIn` and the second one `salesIn`.',
+        'Sometimes an item was sold, but it is not in the price file, for example `dagger`. Nobody knows its price, so you leave it out. To check this, use `prices.count("dagger")`. It is 1 if `dagger` is in the map, and 0 if it is not. In an `if`, 1 means yes and 0 means no. When the name of the item is in the box `item`, write `if (prices.count(item))`.',
+        'In the example, the map `menu` holds the prices of a small food stall. Somebody wants a `mango`, but it is not in the map, so the program prints `no price`. Always check before you read a price. Reading `menu["mango"]` would add `mango` to the map, with the price 0.',
       ],
-      example: String.raw`map<string, int> level;
-level["Ana"] = 7;
-// count only looks: prints 0
-cout << level.count("Bo") << "\n";
-// Ana is still alone: prints 1
-cout << level.size() << "\n";
-// this adds Bo: prints 0
-cout << level["Bo"] << "\n";
-// now there are two: prints 2
-cout << level.size() << "\n";`,
-      task: 'The guild now keeps its prices in a file of their own. Write `int revenue(string salesFile, string pricesFile)` so it gives back how many coins came in: qty times price, added up over all sales. The sales file has the columns `item,qty` and the price file has `item,price`, each under a header line, with no blank lines. The same item can be in many rows of the sales, and it has at most one price. Leave out the sales of an item without a price. When there is nothing to add, give back 0. The input is the sales file, a line `---`, then the price file. The hidden `main()` saves them as `sales.csv` and `prices.csv` and prints what your function gives back.',
+      example: String.raw`map<string, int> menu;
+menu["banana"] = 2;
+menu["tea"] = 1;
+string want = "mango";
+// prints no price
+if (menu.count(want)) {
+  cout << menu[want] << "\n";
+} else {
+  cout << "no price\n";
+}`,
+      task: [
+        'Write the function `int revenue(string salesFile, string pricesFile)`. `salesFile` is the name of the sales file, and `pricesFile` is the name of the price file. The result is all the money that came in.',
+        '- Columns in the sales file: `item,qty`, the item and how many were sold. Columns in the price file: `item,price`, the item and its price.',
+        '- Both files have a header and no empty lines.',
+        '- The money from one sale is how many were sold times the price. One item can be sold several times, but it has only one price.',
+        '- Items without a price do not count.',
+        '- If no money came in, the result is 0.',
+        '- The hidden `main()` cuts the input at the line `---`. The top part becomes `sales.csv`, the bottom part `prices.csv`. The output is your result.',
+      ].join('\n'),
+      aside: 'People who work with Excel do this with VLOOKUP.',
       starter: head('iostream', 'fstream', 'string', 'vector', 'map') + GIVEN + String.raw`
 int revenue(string salesFile, string pricesFile) {
-  // Load the prices first, then look up every sale
+  // Read all the prices first
+  // Then the money of each sale
   return 0;
 }
 `,
@@ -400,9 +452,9 @@ int main() {
         { input: 'item,qty\ngem,7\n---\nitem,price\ngem,9\n', output: '63' },
       ],
       hints: [
-        'Start with the price file and read all of it into `map<string, int> prices;`. Open the sales file only after that.',
-        'Open the files as `ifstream priceIn(pricesFile);` and `ifstream salesIn(salesFile);`. Each has a header line to skip, and each has its own loop with a `split`.',
-        'In the loop over the sales, after the `split`: `if (prices.count(cells[0])) { total += stoi(cells[1]) * prices[cells[0]]; }`. After the loop: `return total;`',
+        'Start with the price file: `map<string, int> prices;`, then `ifstream priceIn(pricesFile);` and `string line;`. Skip the header with `getline(priceIn, line);`, then read the other lines in the loop `while (getline(priceIn, line))`.',
+        "In that loop: `vector<string> cells = split(line);`, then `prices[cells[0]] = stoi(cells[1]);`. When the first loop is finished, open the second file: `ifstream salesIn(salesFile);`. Use the same box `line` again, don't make a new one. Skip the header here too, then write the second loop: `while (getline(salesIn, line))`.",
+        'Before the second loop: `int total = 0;`. Inside it, after `split`: `if (prices.count(cells[0])) { total += stoi(cells[1]) * prices[cells[0]]; }`. After the loop: `return total;`',
       ],
       solution: head('iostream', 'fstream', 'string', 'vector', 'map') + SPLIT + String.raw`
 int revenue(string salesFile, string pricesFile) {
@@ -431,33 +483,58 @@ int revenue(string salesFile, string pricesFile) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '8-6', title: 'Clean the data', skill: 'cleaning text', tile: 'trim', line: String.raw`id = id.substr(1);`,
+      id: '8-6', title: 'Clean up the names', skill: 'cleaning text', tile: 'trim', line: 'place = place.substr(1);',
       learn: [
-        'Names typed by hand are messy. One town can arrive as `[ oakhill]`, `[OAKHILL ]` and `[Oakhill]` (the brackets only show where a name starts and ends). For a computer these are three different towns. Excel and SQL clean them with TRIM, UPPER and LOWER, then with Remove Duplicates (Excel) or `DISTINCT` (SQL). Here you build those tools yourself.',
-        'This cuts the spaces at the front: `while (s.size() > 0 && s[0] == \' \') { s = s.substr(1); }`. With one number, `substr(1)` gives the text from position 1 to its end, so the space at position 0 is gone. For the other end, look at the last letter, `s[s.size() - 1]`, and keep what comes before it with `s.substr(0, s.size() - 1)`.',
-        'The size check must come first. A name with only spaces becomes empty, and an empty text has no last letter: reading it stops the program. `&&` looks at its left side first, and when that is false it never looks at the right side. (`And` in VBA always looks at both.)',
-        '`toupper(c)` gives back the capital of one letter and `tolower(c)` the small one. Digits, spaces and signs stay as they are. Both come with `#include <cctype>`. Put the result back at its position: `s[0] = toupper(s[0]);`. A loop with `for (char c : s)` cannot do that, because `c` is only a copy of the letter. Loop over the positions instead.',
-        'For Remove Duplicates, keep a `set<string> seen;` next to your vector. The set remembers which clean names came before, and the vector keeps their order.',
+        'One person typed `[ oakhill]`, another typed `[Oakhill]`. Nobody typed the brackets. They are only there to show you the spaces. For the computer these are two different names, because the space and the capital letter are different. So clean each name first, then check for repeats.',
+        "The spaces at the front: `s` is one name, and `s[0]` is whatever stands at the very front, a letter or a space. `s.substr(1)` is the text from position 1 on, so the one at the front is gone. Repeat this while there is a space: `while (s.size() > 0 && s[0] == ' ') { s = s.substr(1); }`. This loop is already in the code.",
+        '`s.size() > 0` means that there is still something in the name. Check this first. If somebody typed only spaces, nothing is left in the end. Then there is no letter to look at. In the example, the name `place` has two spaces at the front, and the same loop cuts them off.',
+        'The spaces at the end: the last position is `s[s.size() - 1]`. To cut it off, `substr` gets two numbers: where to start, and how many letters to take. `s.substr(0, s.size() - 1)` starts at the front and takes everything except the last one. There can be more than one space, so repeat this with `while` too. Again, check `s.size() > 0` first. If you forget it, a name with only spaces can crash your program.',
+        '`toupper` turns one letter into a capital, and `tolower` turns it into a small letter. Store the result at the same position: `s[0] = toupper(s[0]);`. But an empty name has no first letter. So first check with `if` that the name is not empty. For the other letters, use a loop over the positions `i`, starting at 1, with `s[i] = tolower(s[i]);`.',
+        'To find repeats, use a `set`, as in mission 5-4. `set<string> seen;` remembers the names you already have, and `seen.insert(name);` adds one. In the example `Oak` is in the set, so `seen.count("Oak")` is 1. `oak` is not, so that is 0. If `seen.count(name) == 0`, the name is new: put it into the list of results, `names`, and also into `seen`.',
       ],
-      example: String.raw`string id = "0042";
-while (id.size() > 0
-    && id[0] == '0') {
-  id = id.substr(1);
+      example: String.raw`string place = "  oak";
+while (place.size() > 0
+    && place[0] == ' ') {
+  place = place.substr(1);
 }
-// id is now 42
-string w = "gem";
-w[0] = toupper(w[0]);
-// w is now Gem`,
-      task: 'Shopkeepers type town names by hand, each in their own way. Write `vector<string> cleanNames(vector<string> raw)` so it gives back the clean names. For each name, cut the spaces at both ends, make the first letter a capital and all other letters small. Spaces inside a name stay, so `[ nORTH gATE ]` becomes `[North gate]`. Leave out a name when nothing is left of it, or when the same clean name came before. Keep the other names in their order. The starter splits the job: `clean` does one name, `cleanNames` the whole list. The input has one name per line, in brackets so you can see the spaces; `raw` holds the names without the brackets. The hidden `main()` prints how many names you gave back, then each one in brackets.',
-      starter: head('iostream', 'string', 'vector', 'set', 'cctype') + String.raw`
+place[0] = toupper(place[0]);
+// place is now Oak
+set<string> seen;
+seen.insert(place);
+// Oak is in there: prints 1
+cout << seen.count("Oak") << "\n";
+// small o, not there: prints 0
+cout << seen.count("oak") << "\n";`,
+      task: [
+        'Fill in two functions. `clean` cleans one name. `vector<string> cleanNames(vector<string> raw)` cleans the whole list, with `clean` for each name.',
+        '- `raw` holds the names as people typed them. The result of `cleanNames` is the list of clean names.',
+        '- Cut the spaces at the front and at the end. Spaces in the middle stay.',
+        '- The first letter becomes a capital, all other letters become small. `[ nORTH gATE ]` becomes `[North gate]`.',
+        '- Leave out a name that becomes empty. Also leave out a name that is already in the list.',
+        '- Keep the order of `raw`.',
+        '- Input: one name per line, inside brackets. The brackets are not part of `raw`. The hidden `main()` prints the number of results, then each name inside brackets.',
+      ].join('\n'),
+      starter: String.raw`#include <iostream>
+#include <string>
+#include <vector>
+#include <set>
+#include <cctype>
+using namespace std;
+
 string clean(string s) {
-  // Trim both ends, then set the capital and small letters
+  // Spaces at the front: ready
+  while (s.size() > 0 && s[0] == ' ') {
+    s = s.substr(1);
+  }
+  // Your turn: spaces at the end,
+  // then capital and small letters
   return s;
 }
 
 vector<string> cleanNames(vector<string> raw) {
   vector<string> names;
-  // Clean each name. Leave out empty ones and repeats
+  // Clean each name
+  // Leave out empty ones and repeats
   return names;
 }
 `,
@@ -490,9 +567,10 @@ int main() {
         { input: '[sandbay]\n[oakhill]\n[OLD  MILL  road]\n[Oakhill ]\n[ SANDBAY]\n[fernvale]\n', output: '4\n[Sandbay]\n[Oakhill]\n[Old  mill  road]\n[Fernvale]' },
       ],
       hints: [
-        'Write `clean` first: one `while` loop for each end, then one loop over the letters. In `cleanNames`, clean a name before you ask if it is empty or a repeat.',
-        'In `clean`, the loop for the other end is `while (s.size() > 0 && s[s.size() - 1] == \' \') { s = s.substr(0, s.size() - 1); }`. Then go over the positions: `toupper` at position 0, `tolower` at all the rest.',
-        'The letters: `int n = s.size(); for (int i = 0; i < n; i++) { if (i == 0) { s[i] = toupper(s[i]); } else { s[i] = tolower(s[i]); } }`. In `cleanNames`: `for (string r : raw) { string name = clean(r); if (name != "" && seen.count(name) == 0) { names.push_back(name); seen.insert(name); } }`',
+        'Do `clean` first. The loop for the spaces at the front is already in the code. Two steps are left: the spaces at the end, then the letters.',
+        "The spaces at the end: `while (s.size() > 0 && s[s.size() - 1] == ' ') { s = s.substr(0, s.size() - 1); }`",
+        'The letters: `int n = s.size();`, then `if (n > 0) { s[0] = toupper(s[0]); }`, then `for (int i = 1; i < n; i++) { s[i] = tolower(s[i]); }`. After that, `return s;`',
+        'In `cleanNames`: make `set<string> seen;`. Inside the loop `for (string r : raw)`, start with `string name = clean(r);`. Then `if (name != "" && seen.count(name) == 0) { names.push_back(name); seen.insert(name); }`. After the loop: `return names;`',
       ],
       solution: head('iostream', 'string', 'vector', 'set', 'cctype') + String.raw`
 string clean(string s) {
@@ -531,19 +609,22 @@ vector<string> cleanNames(vector<string> raw) {
     {
       id: '8-7', title: 'Write a report', skill: 'writing a file', tile: 'ofstream',
       learn: [
-        '`ofstream out("plan.txt");` makes a file and opens it for writing. From then on, `out << "text\\n";` works like `cout << "text\\n";`, but the text goes into the file, not to the screen. This is Save As in Excel, or the export of a SQL result. A file that already has that name is emptied first. The file is closed for you when the function ends.',
-        '`double` is a box for a number with decimals, such as 12.5. An `int` would keep only the 12. After `out << fixed << setprecision(2);`, every `double` is written with exactly 2 decimals: 12.5 becomes `12.50`, and 0.126 becomes `0.13`. In Excel this is the number format 0.00. Without `fixed`, a big number comes out like `1.2e+06`.',
-        '`setw(8)` gives the next value 8 places, like a column width in Excel, and fills the empty places with spaces. After `left`, the value stands at the left and the spaces follow it. After `right`, the spaces come first, and numbers line up at their last digit. In the example below, `|` marks where the 8 places end.',
-        '`setw` works only for the one value after it, so write it again for every value. `left`, `right`, `fixed` and `setprecision` stay on until you change them. `setw` and `setprecision` come with `#include <iomanip>`.',
+        '`ofstream out("prices.txt");` makes a new file and opens it for writing. If a file with that name is already there, its old text is lost. `out` is the name you choose. After that, `out << "text\\n";` works like `cout`, but the text goes into the file and not to the screen.',
+        'For straight columns, each column needs a fixed width. `setw(6)` means: write the next thing 6 characters wide. A character is one letter, digit, sign or space. `gem` has only 3 letters, so C++ adds 3 spaces.',
+        '`left` puts the text on the left side, and `right` puts it on the right side. In the example, the names go left. The numbers go right, so their last digits are in one straight line. `setw` works for one name or one number only, so write it again before the next one.',
+        'The money is stored as a `double`, the type for numbers with decimals, for example 1250.5. Write `out << fixed << setprecision(2);` once at the start. Then every decimal number gets 2 digits after the point: `1250.50`. The example has `setprecision(1)`, so there is only 1 digit after the point.',
       ],
-      example: String.raw`ofstream out("stock.txt");
-out << left << setw(8) << "gem";
-out << "|\n";
-out << right << setw(8) << 25;
-out << "|\n";
-// stock.txt now has two lines:
-// gem     |
-//       25|`,
+      example: String.raw`ofstream out("prices.txt");
+out << fixed << setprecision(1);
+out << left << setw(6) << "gem";
+out << right << setw(6) << 12.5;
+out << "\n";
+out << left << setw(6) << "rope";
+out << right << setw(6) << 4.0;
+out << "\n";
+// prices.txt now has two lines:
+// gem     12.5
+// rope     4.0`,
       watch: String.raw`#include <iostream>
 #include <fstream>
 #include <iomanip>
@@ -552,18 +633,18 @@ using namespace std;
 
 int main() {
   // This text goes into the file, so the screen stays empty.
-  ofstream out("stock.txt");
-  out << left << setw(8) << "gem";
-  out << "|\n";
-  out << right << setw(8) << 25;
-  out << "|\n";
-  double weight = 12.5;
-  out << fixed << setprecision(3);
-  out << weight << "|\n";
+  ofstream out("prices.txt");
+  out << fixed << setprecision(1);
+  out << left << setw(6) << "gem";
+  out << right << setw(6) << 12.5;
+  out << "\n";
+  out << left << setw(6) << "rope";
+  out << right << setw(6) << 4.0;
+  out << "\n";
   out.close();  // finished, so it can be read now
 
-  // Read the file back, to see what is in it.
-  ifstream in("stock.txt");
+  // Read the file, to see what is in it.
+  ifstream in("prices.txt");
   string line;
   while (getline(in, line)) {
     cout << line << "\n";
@@ -571,10 +652,17 @@ int main() {
   return 0;
 }
 `,
-      task: 'The guild master wants the totals as a neat list. Write `void writeReport(string file, map<string, double> totals)` so it writes one line per town into the file, from A to Z. A line has two parts with nothing between them: the town at the left of 10 places, then the amount at the right of 12 places, with 2 decimals. So every line is 22 characters long. No town has more than 10 letters, and no amount needs more than 12 places. When there are no towns, make the file and leave it empty. The input is one town and its amount per line, with a comma between them. The hidden `main()` puts them in the map, calls your function with the name `report.txt`, and then prints that file.',
+      task: [
+        'Write the function `void writeReport(string file, map<string, double> totals)`. `file` is the name of the file you make. `totals` has the places on the left and their money on the right. Write one line for each place, from A to Z.',
+        '- The name of the place: on the left, 10 characters wide.',
+        '- The money: directly after the name, on the right, 12 characters wide, rounded to 2 digits after the point.',
+        '- Every name and number is short enough for its column.',
+        '- If `totals` is empty, still make the file, but write nothing in it.',
+        '- Input: one place and its money per line. The hidden `main()` puts them into `totals` and calls your function with the file name `report.txt`. Then it prints what is in that file. For an empty file it prints `(report.txt is empty)`.',
+      ].join('\n'),
       starter: head('iostream', 'fstream', 'string', 'map', 'iomanip') + String.raw`
 void writeReport(string file, map<string, double> totals) {
-  // Write one line per town into the file
+  // Write one line for each place
 }
 `,
       harness: String.raw`
@@ -613,12 +701,12 @@ int main() {
         // Only an amount of more than 10 signs shows that somebody swapped the two widths.
         { input: 'Sandbay,123456789.25\nNorth Gate,1234567.5\nOak,0\n', output: 'North Gate  1234567.50\nOak               0.00\nSandbay   123456789.25' },
         { input: 'Oakhill,7.999\nFernvale,0.126\n', output: 'Fernvale          0.13\nOakhill           8.00' },
-        { input: 'Sandbay,-20.5\nLakeside,99999.99\nOak,3.1\n', output: 'Lakeside      99999.99\nOak               3.10\nSandbay         -20.50' },
+        { input: 'Sandbay,20.5\nLakeside,99999.99\nOak,3.1\n', output: 'Lakeside      99999.99\nOak               3.10\nSandbay          20.50' },
       ],
       hints: [
-        'Open the file with `ofstream out(file);`, then loop over the map with `for (auto p : totals)`. `p.first` is the town and `p.second` is its amount. Everything goes to `out`, nothing to `cout`.',
-        'Set the decimals once, before the loop: `out << fixed << setprecision(2);`. The two widths go inside the loop, because `setw` works for one value only.',
-        'In the loop: `out << left << setw(10) << p.first;` then `out << right << setw(12) << p.second << "\\n";`',
+        'Open the file with `ofstream out(file);`, then make the loop `for (auto p : totals)`. `p.first` is the name of the place, and `p.second` is its money. The map is already in order from A to Z. Write everything to `out`, not to `cout`.',
+        'Before the loop, once: `out << fixed << setprecision(2);`. `setw` goes inside the loop, because you need it again for each name and each number.',
+        'Inside the loop: `out << left << setw(10) << p.first;` then `out << right << setw(12) << p.second << "\\n";`',
       ],
       solution: head('iostream', 'fstream', 'string', 'map', 'iomanip') + String.raw`
 void writeReport(string file, map<string, double> totals) {
@@ -635,52 +723,70 @@ void writeReport(string file, map<string, double> totals) {
     {
       id: '8-8', title: 'Boss: Month-end report', skill: 'everything so far', tile: 'boss', boss: true,
       learn: [
-        'Month end is three small jobs in a row: add up the sales per town, sort the towns, write the file. In SQL this is `SELECT town, SUM(qty * price) AS total FROM sales GROUP BY town ORDER BY total DESC, town`. In Excel it is a PivotTable that you sort and save as CSV.',
-        'A map is always in the order of its keys, so you cannot sort it by its totals. Copy it into a vector first, with one struct per town, and sort the vector. The starter has the struct `Row` for this, and `rows.push_back({p.first, p.second});` adds one.',
-        '`sort` can take your own rule as a third input, as in World 7: a small function without a name that starts with `[]`. It gets two items, without a copy (`&`) and without changing them (`const`), and gives back true when the first one must come before the second. To sort by two columns, compare the first column. Only when the two values are equal, compare the second column. For text, `a < b` is true when `a` comes before `b` from A to Z.',
-        'The share is what a PivotTable calls % of Grand Total. With whole numbers, multiply before you divide: `30 * 100 / 90` is 33, but `30 / 90 * 100` is 0, because `30 / 90` already drops everything after the point. Stay with `int` here. A `double` is not exact: 29 divided by 100, times 100, comes out a tiny bit below 29, and rounded down that is 28.',
+        "Work in three steps. Add up the money for each place, as in mission 8-4. Sort the places, with the most money at the top. Then write the file with `ofstream`, as in mission 8-7. This time you don't need `setw`, only a comma between the parts.",
+        'A map is always in order of the names, not of the money. So copy it into a vector, because you can sort a vector. The code already has a struct `Row` for one place: `town` is its name, and `total` is its money. `rows.push_back({p.first, p.second});` puts one place into the vector `rows`.',
+        'To tell `sort` the order, you give it a rule: a small function without a name that starts with `[]`, as in mission 7-4. It gets two places, `a` and `b`. It gives back `true` if `a` must be above `b`. `const Row& a` means that the place is only read. It is not copied and not changed.',
+        'If the money is different, the bigger one goes above. If it is the same, look at the names: `a.town < b.town` means that the name of `a` comes first from A to Z. The example does the same with children and how many contests they won, `wins`. The sign `!=` means "not the same". Ani won 3, so she is first. Budi and Udin both won 2, so their names decide.',
+        'What percent of 90 is 30? Multiply by 100 first, then divide: `30 * 100 / 90` is 33. If you divide first, `30 / 90` is 0, because everything after the point is dropped. For the same reason, all the percents together are sometimes less than 100. For example, 40, 33 and 26 make 99. That is not a mistake. The last line of the report is `TOTAL`, and there you still write 100.',
       ],
-      example: String.raw`vector<string> v = {"fig",
-  "plum", "apple", "kiwi"};
-sort(v.begin(), v.end(),
-  [](const string& a,
-     const string& b) {
-  if (a.size() != b.size()) {
-    return a.size() > b.size();
+      example: String.raw`struct Kid {
+  string name;
+  int wins;
+};
+vector<Kid> kids = {{"Udin", 2},
+  {"Ani", 3}, {"Budi", 2}};
+sort(kids.begin(), kids.end(),
+  [](const Kid& a, const Kid& b) {
+  if (a.wins != b.wins) {
+    return a.wins > b.wins;
   }
-  return a < b;
+  return a.name < b.name;
 });
-// long words first, then A to Z:
-// apple, kiwi, plum, fig`,
+// order now: Ani, Budi, Udin`,
       watch: String.raw`#include <iostream>
 #include <string>
 #include <vector>
 #include <algorithm>
 using namespace std;
 
-// The rule from the example. Here it has a name, so you can
-// watch sort ask it: does a come before b?
-bool before(const string& a, const string& b) {
-  if (a.size() != b.size()) {
-    return a.size() > b.size();
-  }
-  return a < b;
-}
-
 int main() {
-  vector<string> v = {"fig", "plum", "apple", "kiwi"};
-  sort(v.begin(), v.end(), before);
-  for (string word : v) {
-    cout << word << "\n";
+  struct Kid {
+    string name;
+    int wins;
+  };
+  vector<Kid> kids = {{"Udin", 2},
+    {"Ani", 3}, {"Budi", 2}};
+  sort(kids.begin(), kids.end(),
+    [](const Kid& a, const Kid& b) {
+    if (a.wins != b.wins) {
+      return a.wins > b.wins;
+    }
+    return a.name < b.name;
+  });
+  for (Kid k : kids) {
+    cout << k.name << " " << k.wins << "\n";
   }
   return 0;
 }
 `,
-      task: 'It is the last day of the month. Write `void monthEnd(string salesFile, string reportFile)`. The sales file has the columns `day,town,item,qty,price` under a header line, and no blank lines. The report is a CSV file too. Its first line is `town,total,share`. Then comes one row per town: its total (qty times price, added up) and its share of all sales as a whole percent, rounded down. The highest total comes first; with equal totals, go from A to Z. The last line is `TOTAL`, the sum of all totals, and 100. With no sales, write only the first line and `TOTAL,0,0`. Every qty and price is at least 1, and the sum is below 20 million, so `int` is big enough. The hidden `main()` saves the input as `sales.csv`, calls your function and prints the report.',
+      task: [
+        'Write the function `void monthEnd(string salesFile, string reportFile)`. Read the sales file `salesFile`, then write the report file `reportFile`.',
+        'The sales file:',
+        '- The columns are `day,town,item,qty,price`. It has a header and no empty lines.',
+        '- Money from one sale: `qty` times `price`. Both are at least 1. All the money together fits in an `int`, even times 100.',
+        'The report, without spaces after the commas:',
+        '- First line: `town,total,share`.',
+        '- Then one line per place: name, money, and percent (`share`), rounded down.',
+        '- The most money goes first. If equal, from A to Z.',
+        '- Last line: `TOTAL`, all the money, then `100`.',
+        '- With no sales: the first line, then `TOTAL,0,0`.',
+        'The hidden `main()` saves the input as `sales.csv`, then prints your report.',
+      ].join('\n'),
+      aside: 'In Excel, people usually make a report like this with a PivotTable.',
       starter: head('iostream', 'fstream', 'string', 'vector', 'map', 'algorithm') + GIVEN + ROW + String.raw`
 void monthEnd(string salesFile, string reportFile) {
-  // 1. Read the sales and add them up per town
-  // 2. Copy the towns into a vector and sort it
+  // 1. Add up the money of each place
+  // 2. Copy to a vector and sort it
   // 3. Write the report
 }
 `,
@@ -724,9 +830,10 @@ int main() {
         { input: SALES + MANY.map((t, i) => `1,${t},gem,1,${[20, 30, 10][i % 3]}\n`).join(''), output: ['town,total,share', ...MANY.filter((t, i) => i % 3 === 1).map((t) => t + ',30,6'), ...MANY.filter((t, i) => i % 3 === 0).map((t) => t + ',20,4'), ...MANY.filter((t, i) => i % 3 === 2).map((t) => t + ',10,2'), 'TOTAL,480,100'].join('\n') },
       ],
       hints: [
-        'Do one job at a time. Read and add up as in mission 4, and keep the sum of all sales in a second box. Then make `vector<Row> rows;`, fill it from the map, sort it, and write the file with `ofstream`.',
-        'The rule for `sort`: `[](const Row& a, const Row& b) { if (a.total != b.total) { return a.total > b.total; } return a.town < b.town; }`',
-        'One row: `out << r.town << "," << r.total << "," << r.total * 100 / sum << "\\n";`. Then the last line: `TOTAL,0,0` when `sum` is 0, else `out << "TOTAL," << sum << ",100\\n";`',
+        'Step 1 is almost the same as in mission 8-4. But now the file name is in `salesFile`, and you leave out `return totals;`. Add one box for all the money: `int sum = 0;`, and inside the loop `sum += amount;`. Step 2: `vector<Row> rows;`, then fill it from the map: `for (auto p : totals) { rows.push_back({p.first, p.second}); }`',
+        'Sort with `sort(rows.begin(), rows.end(), ...);`. In place of the three dots, write the rule: `[](const Row& a, const Row& b) { if (a.total != b.total) { return a.total > b.total; } return a.town < b.town; }`',
+        'Step 3: `ofstream out(reportFile);` and `out << "town,total,share\\n";`. Then in the loop `for (Row r : rows)`: `out << r.town << "," << r.total << "," << r.total * 100 / sum << "\\n";`',
+        'The last line: `if (sum == 0) { out << "TOTAL,0,0\\n"; } else { out << "TOTAL," << sum << ",100\\n"; }`',
       ],
       solution: head('iostream', 'fstream', 'string', 'vector', 'map', 'algorithm') + SPLIT + ROW + String.raw`
 void monthEnd(string salesFile, string reportFile) {
@@ -773,5 +880,5 @@ void monthEnd(string salesFile, string reportFile) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 8, name: 'Side Quests', topic: 'Work tools: files and CSV', about: 'Do SQL and Excel work in C++: read CSV files, filter, group and join their rows, clean messy names and write reports.', levels });
+  root.CQ.worlds.push({ n: 8, name: 'Side Quests', topic: 'Files, CSV and a report', about: 'The city wants a report on the money. You read files with sales, add up the money, look up prices, clean up names and write the report.', levels });
 })();

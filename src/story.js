@@ -1,11 +1,13 @@
 // The story around the missions: who asks for one, what people say after a Run, the scenes between the worlds, and the
 // lamps in the lanes. It only adds to the page. With the switch in Profile off, nothing of it is there.
-import { $, esc, ic, say, shuffled, reducedMotion, plural, narrow } from './util.js';
+import { $, esc, ic, say, shuffled, reducedMotion, plural, narrow, MARK, toast } from './util.js';
 import { WORLDS, LEVELS, byId, worldByNumber, bossOf } from './worlds.js';
 import { store, prefs, story, readStory, saveStory, isCleared, clearedIn, worldOpen } from './store.js';
+import { lang, langAttr, LANGS, setLang } from './lang.js';
 import { openDialog, closeDialog, dialogOpen, focusTitle } from './view.js';
 import { highlightBlock } from './highlight.js';
 import { play } from './sound.js';
+import { tr } from './words.js';
 import { PEOPLE, LINES, PLACES, HOME } from '../content/story.js';
 import { LAMPS, WINDOWS } from '../story/lanes.js';
 
@@ -18,13 +20,17 @@ export function keepPictures() {
   } catch (e) { /* some frames do not even let one ask */ }
 }
 // The scenes and what people say after a Run come later: the first page does not need them.
-let texts = null;
-export const loadTexts = () => (texts ? Promise.resolve(texts) : import('../content/story-scenes.js').then((m) => { texts = m; return m; }));
+let texts = null, textsIn = '';
+export function loadTexts() {
+  const l = lang(), english = () => import('../content/story-scenes.js');
+  if (texts && textsIn === l) return Promise.resolve(texts);
+  return (l === 'id' ? import('../content/id/story-scenes.js').catch(english) : english()).then((m) => { texts = m; textsIn = l; return m; });
+}
 const SCENE_IDS = ['door', ...WORLDS.flatMap((w) => [`start-${w.n}`, `after-${w.n}`]), 'address', 'new-neighbour'];
 const TIRED = 6; // from this failed run on, on one mission, people only say kind things
 
 const myName = () => (prefs.name || '').trim();
-const named = (text) => String(text).replace(/\{name\}(\.?)/g, (_, dot) => { const n = myName() || 'Room Six'; return n.endsWith('.') ? n : n + dot; }); // a function, because $& means something in a plain text
+const named = (text) => String(text).replace(/\{name\}(\.?)/g, (_, dot) => { const n = myName() || tr('Room 6'); return n.endsWith('.') ? n : n + dot; }); // a function, because $& means something in a plain text
 const curly = (text) => esc(named(text)).replace(/(^|[\s(])&quot;/g, '$1“').replace(/&quot;/g, '”').replace(/(^|[\s(“])'/g, '$1‘').replace(/'/g, '’');
 const pic = (id) => `story/scenes/${id}.webp`;
 const nameOf = (who) => (PEOPLE[who] ? PEOPLE[who].name : '');
@@ -41,32 +47,30 @@ if (typeof document !== 'undefined') {
 }
 // The letters stand behind the photo, for the time without it.
 const face = (who) => `<span class="face" aria-hidden="true">${esc(nameOf(who).split(' ').pop().slice(0, 1))}<img src="story/faces/${esc(who)}.webp" alt="" width="52" height="52" decoding="async"></span>`;
-export const sayer = ([who, text], cls = '', about = false) => `<div class="sayer ${cls}">${face(who)}<p><q>${curly(text)}</q><b>${esc(nameOf(who))}${about ? ` <i>${esc(PEOPLE[who].about)}</i>` : ''}</b></p></div>`;
+// Who somebody is. Raka has a job from the end of World 6 on.
+const aboutOf = (who) => (PEOPLE[who].later && isCleared('6-8') ? PEOPLE[who].later : PEOPLE[who].about);
+export const sayer = ([who, text], cls = '') => `<div class="sayer ${cls}"${langAttr()}>${face(who)}<p><q>${curly(text)}</q><b>${esc(nameOf(who))} <i>${esc(aboutOf(who)).replace(/ (\d)/g, '\u00a0$1').replace(/[^ ]+-[^ ]+/g, '<span class="nb">$&</span>')}</i></b></p></div>`;
 
 /* ---------- the mission page ---------- */
-// Above the task on a phone. On a laptop under the examples, which is where the card has free room.
-export const askHTML = (item, cls = '') => (storyOn() && item.kind === 'level' && LINES[item.id] ? sayer(LINES[item.id], cls) : '');
+// Comes first: who needs what, and why. Lesson and task build on it, so without the story the sentence stays, without a face.
+export function askHTML(item) {
+  const x = item.kind === 'level' && LINES[item.id];
+  return x ? `<section class="card ask" aria-label="Who needs it">${storyOn() ? sayer(x) : `<p${langAttr()}>${curly(x[1])}</p>`}</section>` : '';
+}
 export function viewHTML(item, cls) {
-  const s = storyOn() && item.kind === 'level' && PLACES[item.world.n];
+  const s = storyOn() && item.kind === 'level' && PLACES[item.id === '1-1' && !isCleared('1-1') ? 0 : item.world.n]; // the screen in the first picture shows what 1-1 asks for
   if (cls === 'strip' && item.index && !item.boss) return ''; // on a phone only where a world starts and ends
   return s ? `<figure class="pic ${cls}"><img src="${pic(s.pic)}" alt="${esc(s.alt)}" loading="lazy" decoding="async"${s.at ? ` style="object-position:${esc(s.at)}"` : ''}></figure>` : '';
 }
-// On a laptop the task and the result come first. The panels there have a fixed height, so what does not fit beside them
-// gives way: the picture goes, and a sentence moves to the free place left of Run.
-export function seatStory(item, said) {
+// On a laptop the result comes first. Its card has a fixed height, so what does not fit gives way: the picture goes, and what
+// somebody says about the result moves to the free place left of Run.
+export function seatStory(said) {
   const page = document.querySelector('.mission-page'), low = $('voice');
   if (!page || !low) return;
-  const task = page.querySelector('.task'), card = page.querySelector('.output'), put = (cls, on) => page.classList.toggle(cls, on);
+  const card = page.querySelector('.output'), put = (cls, on) => page.classList.toggle(cls, on);
   let who = null;
-  for (const c of ['ask-low', 'said-low', 'no-view']) put(c, false);
+  for (const c of ['said-low', 'no-view']) put(c, false);
   if (!narrow()) {
-    if (task.querySelector('.sayer')) {
-      const tall = task.offsetHeight, over = task.scrollHeight > task.clientHeight + 1, end = task.querySelector('.side').getBoundingClientRect().bottom - task.getBoundingClientRect().top;
-      put('ask-low', true);
-      const free = end <= task.offsetHeight - 10 || (!over && tall <= window.innerHeight * 0.26); // more would be taken from the code
-      put('ask-low', !free);
-      if (!free) who = LINES[item.id];
-    }
     const over = () => card.scrollHeight > card.clientHeight + 1 || (!!said && window.innerHeight < 640); // a lower window scrolls as a whole
     if (over()) put('no-view', true);
     if (said && over()) { put('said-low', true); who = said; }
@@ -109,7 +113,7 @@ export function react(verdict, item, line = 0) {
   if (!texts) { saveStory(); return null; }
   const { REACT } = texts;
   // Nobody talks about a ring when no line has one.
-  const fits = ([, text]) => line > 0 || !/\bring\b/.test(text);
+  const fits = ([, , ring]) => line > 0 || !ring;
   const again = kind === 'passed' && isCleared(item.id); // no new lamp then, so the first sentences wait for the next first clear
   let said = null;
   if (tired && kind !== 'passed') said = nextOf('tired', REACT.later.tired, fits);
@@ -119,7 +123,7 @@ export function react(verdict, item, line = 0) {
   saveStory();
   return said ? [said[0], named(said[1])] : null;
 }
-export const spoken = ([who, text]) => `${nameOf(who)} says: ${text}`;
+export const spoken = ([who, text]) => tr`${nameOf(who)} says: ${text}`;
 
 /* ---------- the lanes: a lamp for each of the first 40 missions, a window for each of the other 32 ---------- */
 const SPOTS = [...LAMPS, ...WINDOWS];
@@ -148,7 +152,7 @@ async function drawLanes(canvas, spots, { cut = [0, 0, 1280, 720], ground = true
 const lit = (except) => LEVELS.map((l, i) => (isCleared(l.id) && l.id !== except ? SPOTS[i] : null)).filter(Boolean);
 function lanesText() {
   const n = LEVELS.slice(0, LAMPS.length).filter((l) => isCleared(l.id)).length, w = LEVELS.slice(LAMPS.length).filter((l) => isCleared(l.id)).length;
-  return `Five narrow lanes at sunset, seen from a roof. ${n === LAMPS.length ? `All ${n} lamps are on` : n ? `${n} of ${LAMPS.length} lamps ${n === 1 ? 'is' : 'are'} on` : 'All lamps are off'}${w ? `, and there is light in ${plural(w, 'window')}` : ''}.`;
+  return `${tr('Five narrow lanes at sunset, seen from a roof.')} ${n === LAMPS.length ? tr`All ${n} lamps are on.` : n === 1 ? tr`1 of ${LAMPS.length} lamps is on.` : n ? tr`${n} of ${LAMPS.length} lamps are on.` : tr('All lamps are off.')}${w ? ` ${w === 1 ? tr('There is light in 1 window.') : tr`There is light in ${w} windows.`}` : ''}`;
 }
 const allDone = () => LEVELS.every((l) => isCleared(l.id));
 // The cover of the start card. The drawing behind it stays until the picture is there, and when it does not come.
@@ -164,7 +168,7 @@ export function homeLine() {
     return n <= full || (n === 1 ? started() : n % 8 > 0 && WORLDS[Math.floor(n / 8)].levels.slice(0, n % 8).every((l) => isCleared(l.id)));
   };
   const h = HOME.filter((x) => holds(x.when)).pop();
-  return h ? `<p class="tale">${curly(h.line)}</p>` : '';
+  return h ? `<p class="tale"${langAttr()}>${curly(h.line)}</p>` : '';
 }
 // The home screen once no scene lies over it: the pictures of a scene come first, and the last scene changes the line.
 export function finishHome() {
@@ -176,13 +180,13 @@ export function finishHome() {
 /* ---------- after a clear ---------- */
 function lampLine(item) {
   const n = clearedIn(item.world), i = LEVELS.indexOf(item);
-  if (i < LAMPS.length) return `${n === 1 ? 'The first lamp' : n === item.world.levels.length ? 'The last lamp' : 'The next lamp'} in Lane ${item.world.n} is on.`;
+  if (i < LAMPS.length) return n === 1 ? tr`The first lamp in Lane ${item.world.n} is on.` : n === item.world.levels.length ? tr`The last lamp in Lane ${item.world.n} is on.` : tr`The next lamp in Lane ${item.world.n} is on.`;
   const w = LEVELS.slice(LAMPS.length).filter((l) => isCleared(l.id)).length;
-  return w === 1 ? 'There is light in the first window.' : w === WINDOWS.length ? 'There is light in every house where somebody is at home.' : 'There is light in one more window.';
+  return w === 1 ? tr('There is light in the first window.') : w === WINDOWS.length ? tr('There is light in the last window.') : tr('There is light in one more window.');
 }
 export function lampHTML(item, last) {
   if (!storyOn() || item.kind !== 'level') return '';
-  const said = Array.isArray(last.said) && PEOPLE[last.said[0]] ? last.said : null;
+  const said = Array.isArray(last.said) && PEOPLE[last.said[0]] && (last.lang || 'en') === lang() ? last.said : null; // not in the other language
   if (!last.first && !said) return '';
   return `<div class="card lamp">${last.first ? `<div class="pic new-lamp"><canvas class="lanes" id="lamp-off" aria-hidden="true"></canvas><canvas class="lanes" id="lamp-on" aria-hidden="true"></canvas><p>${lampLine(item)}</p></div>` : ''}${said ? sayer(said, 'small') : ''}</div>`;
 }
@@ -201,7 +205,7 @@ export function paintLamp(item) {
 const farthest = () => WORLDS.filter(worldOpen).pop();
 const started = () => LEVELS.some((l) => isCleared(l.id));
 // The scenes for the screen that has just opened. Older ones that were never shown stay in Profile. A new player sees only the
-// door, and World 1 opens when the first program has said hello. Whoever typed before the door could open sees it then.
+// door. World 1 opens on the way to the second level, so nothing covers the first success.
 function dueScenes(hash) {
   readStory(); // another tab may have shown some
   const m = hash.match(/^(world|play|clear)-(\d+)(?:-(\d+))?$/), w = m && worldByNumber(+m[2]), far = farthest(), due = [];
@@ -209,7 +213,7 @@ function dueScenes(hash) {
   // Whoever has only practiced so far has not met these people either, so the door comes for them too.
   if (!started()) return story.seen.door ? due : ['door'];
   if (!m && allDone()) due.push('new-neighbour');
-  if (m && m[1] === 'clear') { const lv = byId.get(`${m[2]}-${m[3]}`); if (lv && lv.boss && isCleared(lv.id) && store.lastClear && store.lastClear.id === lv.id && store.lastClear.first) due.push(`after-${m[2]}`, ...(lv.world === WORLDS.at(-1) ? ['address'] : [])); else if (m[0] === 'clear-1-1' && w === far && store.lastClear && store.lastClear.first) due.push('door', 'start-1'); } else if (w && w === far && !isCleared(bossOf(w).id)) due.push(`start-${w.n}`);
+  if (m && m[1] === 'clear') { const lv = byId.get(`${m[2]}-${m[3]}`); if (lv && lv.boss && isCleared(lv.id) && store.lastClear && store.lastClear.id === lv.id && store.lastClear.first) due.push(`after-${m[2]}`, ...(lv.world === WORLDS.at(-1) ? ['address'] : [])); } else if (w && w === far && !isCleared(bossOf(w).id)) due.push(...(w.n === 1 ? ['door'] : []), `start-${w.n}`);
   return due.filter((id) => !story.seen[id]);
 }
 export function showDue(hash, done) {
@@ -224,7 +228,7 @@ function pastScenes() {
   const far = farthest().n, beaten = (w) => isCleared(bossOf(w).id);
   return SCENE_IDS.filter((id) => { const [k, n] = id.split('-'); return story.seen[id] || (k === 'door' ? started() : id === 'new-neighbour' ? allDone() : id === 'address' ? beaten(WORLDS.at(-1)) : k === 'start' ? +n < far || beaten(worldByNumber(+n)) : beaten(worldByNumber(+n))); });
 }
-const titleOf = (id) => { const [k, n] = id.split('-'); return texts.SCENES[id].title || (k === 'door' ? 'Room Six' : id === 'address' ? 'Sunset Lanes' : id === 'new-neighbour' ? 'Room Five' : k === 'start' ? `World ${n} opens` : `World ${n} is done`); };
+const titleOf = (id) => { const [k, n] = id.split('-'); return texts.SCENES[id].title || (k === 'door' ? tr('Room 6') : id === 'start-1' ? tr('The letter from the city') : id === 'address' ? 'Sunset Lanes' : id === 'new-neighbour' ? tr('Room 5') : k === 'start' ? tr`World ${n} opens` : tr`World ${n} is done`); };
 
 // Lets the picture of a scene move a little. Gives back a function that ends it.
 function lively(img, scene) {
@@ -233,44 +237,69 @@ function lively(img, scene) {
   return () => { over = true; if (end) end(); };
 }
 
+// The two languages, side by side.
+export const langTabs = () => `<div class="tabs" role="group" aria-label="Language of lessons and story">${LANGS.map(([id, name]) => `<button type="button" lang="${id}" data-lang="${id}" aria-pressed="${lang() === id}">${name}</button>`).join('')}</div>`;
+// Over the very first picture: where you are, and in which language.
+const hello = () => `<span class="brand">${MARK}C++ Quest</span>${langTabs()}<p${langAttr()}>${tr('Learn C++ from zero while you make a game.')}</p>`;
 // One or more scenes over the whole page: a picture and one sentence at a time.
 export function openScenes(ids, done) {
-  const { SCENES } = texts;
-  const steps = ids.flatMap((id) => SCENES[id].lines.map((line, n, all) => ({ id, line: n === all.length - 1 && SCENES[id].named && myName() ? [line[0], SCENES[id].named] : line, n, code: n === all.length - 1 && SCENES[id].code })));
-  let typed = false, rest = () => {};
+  let { SCENES } = texts, switched = false;
+  const all = () => ids.flatMap((id) => SCENES[id].lines.map((line, n, all) => ({ id, line: n === all.length - 1 && SCENES[id].named && myName() ? [line[0], SCENES[id].named] : line, n, code: n === all.length - 1 && SCENES[id].code })));
+  let steps = all(), typed = false, rest = () => {};
   let at = -1, shown = '';
-  const el = openDialog(`Scene: ${ids.map((id) => titleOf(id)).join(', ')}`, 'scene', `<div class="pic stage-pic" id="sc-pic"></div>
-    <div class="talk" tabindex="-1" data-first><p class="eyebrow" id="sc-title"></p><div class="says">${steps.map((s) => sayer(s.line, '', true)).join('')}</div>
+  const el = openDialog(`Scene: ${ids.map((id) => titleOf(id)).join(', ')}`, 'scene', `<div class="pic stage-pic" id="sc-pic"></div>${ids.includes('door') ? `<header class="hello" id="sc-hello">${hello()}</header>` : ''}
+    <div class="talk" tabindex="-1" data-first><p class="eyebrow" id="sc-title"></p><div class="says">${steps.map((s) => sayer(s.line)).join('')}</div>
       <div class="her-line" id="sc-code" hidden></div>
       <div class="talk-bar"><button class="btn ghost" type="button" data-close id="sc-skip">Skip</button><span class="dots" id="sc-dots" aria-hidden="true"></span><button class="btn primary" type="button" id="sc-next"></button></div></div>`, () => {
     rest();
     for (const id of ids) story.seen[id] = 1;
     saveStory();
     if (done) done();
+    if (switched) window.dispatchEvent(new Event('hashchange')); // the page under it is still in the other language
     focusTitle(); // what had the focus before the scene gets it back after this
   });
-  const q = (id) => el.querySelector(`#${id}`), says = [...el.querySelectorAll('.says>.sayer')];
+  const q = (id) => el.querySelector(`#${id}`);
+  let says = [...el.querySelectorAll('.says>.sayer')];
+  if (q('sc-hello')) q('sc-hello').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b || b.dataset.lang === lang()) return;
+    const ok = await setLang(b.dataset.lang);
+    if (!ok) toast('The Indonesian words could not be loaded. Check the connection.', false, 'en');
+    ({ SCENES } = await loadTexts());
+    if (!el.isConnected) { window.dispatchEvent(new Event('hashchange')); return; } // closed in the meantime
+    switched = true;
+    steps = all();
+    el.querySelector('.says').innerHTML = steps.map((x) => sayer(x.line)).join('');
+    says = [...el.querySelectorAll('.says>.sayer')];
+    q('sc-hello').innerHTML = hello();
+    shown = '';
+    go(at);
+    q('sc-hello').querySelector(`[data-lang="${lang()}"]`).focus({ preventScroll: true });
+  });
   function go(i, again) {
     if (i < 0) return;
     if (i >= steps.length) { closeDialog(); return; }
-    const { id, line } = steps[i], s = SCENES[id], fresh = shown !== id;
+    const { id, line } = steps[i], s = SCENES[id], fresh = shown !== id, look = line[2] || (s.faces && s.faces[line[0]]) || (parseFloat(s.at) || 50) / 100; // a tall window shows only a part: the one who speaks
     at = i;
     if (fresh) {
       shown = id;
+      el.closest('.veil').dataset.scene = id;
+      if (q('sc-hello')) q('sc-hello').hidden = id !== 'door'; // only over the very first picture
       const box = q('sc-pic');
-      box.innerHTML = `<div class="camera" style="--at:${(parseFloat(s.at) || 50) / 100}"><img src="${pic(s.pic)}" alt="${esc(s.alt)}"></div>`;
+      box.innerHTML = `<div class="camera"${langAttr()} style="--at:${look}"><img src="${pic(s.pic)}" alt="${esc(s.alt)}"></div>`;
       const im = box.querySelector('img');
       rest();
       im.addEventListener('load', () => { if (im.isConnected) rest = lively(im, s); }, { once: true });
       q('sc-title').textContent = titleOf(id);
-    }
+      q('sc-title').lang = lang();
+    } else q('sc-pic').querySelector('.camera').style.setProperty('--at', look);
     says.forEach((x, n) => x.classList.toggle('on', n === i));
     el.querySelector('.says').scrollTop = 0; // the sentence before may have been a long one
     q('sc-dots').innerHTML = s.lines.map((_, n) => `<i${n <= steps[i].n ? ' class="on"' : ''}></i>`).join('');
     const end = i === steps.length - 1, { paper, code } = { paper: s.paper, code: steps[i].code };
     // A sheet of paper on the picture, from one sentence on.
     const sheet = paper && steps[i].n >= paper.from && !q('sc-paper') ? paper : null;
-    if (sheet) q('sc-pic').insertAdjacentHTML('beforeend', `<div class="paper" id="sc-paper"><b>${esc(paper.title)}</b><ol>${paper.lines.map((x) => `<li>${esc(named(x))}</li>`).join('')}</ol></div>`);
+    if (sheet) q('sc-pic').insertAdjacentHTML('beforeend', `<div class="paper${paper.lines.length > 5 ? ' long' : ''}" id="sc-paper"${langAttr()}><b>${esc(paper.title)}</b><ol>${paper.lines.map((x) => `<li>${esc(named(x))}</li>`).join('')}</ol></div>`);
     else if (q('sc-paper') && !(paper && steps[i].n >= paper.from)) q('sc-paper').remove();
     // A line of code that lacks its last character: the key puts it there.
     q('sc-code').hidden = !code;
@@ -282,9 +311,9 @@ export function openScenes(ids, done) {
     if (end && document.activeElement === q('sc-skip')) q('sc-next').focus({ preventScroll: true });
     const on = document.activeElement;
     if (!el.contains(on) || !on.getClientRects().length) el.querySelector('.talk').focus({ preventScroll: true }); // the key it was on has gone
-    if (!again) say(`${fresh ? `${s.alt}. ` : ''}${nameOf(line[0])}: ${named(line[1])}${sheet ? ` On the paper: ${sheet.title}. ${sheet.lines.map(named).join(', ')}.` : ''}`);
+    if (!again) say(`${fresh ? `${s.alt}. ` : ''}${nameOf(line[0])}: ${named(line[1])}${sheet ? ` ${tr`On the paper: ${sheet.title}. ${sheet.lines.map(named).join(', ')}.`}` : ''}`);
   }
-  const type = () => { typed = true; go(at, true); el.querySelector('.talk').focus({ preventScroll: true }); say('Now the line ends with a semicolon.'); play('drum'); };
+  const type = () => { typed = true; go(at, true); el.querySelector('.talk').focus({ preventScroll: true }); say(tr('Now the line ends with a semicolon.')); play('drum'); };
   q('sc-code').addEventListener('click', (e) => { if (e.target.closest('#sc-key')) type(); });
   q('sc-next').addEventListener('click', () => go(at + 1));
   q('sc-pic').addEventListener('mousedown', (e) => e.preventDefault()); // the keys stay with the words

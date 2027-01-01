@@ -1,7 +1,22 @@
 // Small helpers shared by every screen. Nothing here touches the page until a function is called, so Node can import it.
+import { tr, voice } from './words.js';
+
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code class="cc">$1</code>');
+// Text with `code` in it. Short code and a sum such as 20 - 5 are never broken over two lines. `hint`: longer code gets
+// lines of its own.
+export const md = (s, hint) => esc(hint ? String(s).replace(/(`[^`]{27,}`)[.,;:]?(?=\s|$)/g, '$1') : s).replace(/`([^`]+)`|(\d) ([-+*\/=×]) (?=-?\d)/g, (_, c, num, sign) => (c ? `<code class="cc${c.replace(/&\w+;/g, '-').length <= 26 ? ' one' : hint ? ' long' : ''}">${c}</code>` : `${num}\u00a0${sign}\u00a0`));
+// Lines that start with "- " become a list.
+export function mdLines(text) {
+  let html = '', open = '';
+  for (const line of String(text).split('\n')) {
+    const step = /^- \d+: /.test(line), list = step ? 'ol' : line.startsWith('- ') ? 'ul' : ''; // "- 1: " is a step
+    if (list !== open) html += `${open ? `</${open}>` : ''}${list ? `<${list}>` : ''}`;
+    open = list;
+    html += list ? `<li>${md(line.replace(/^- (?:\d+: )?/, ''))}</li>` : `<p>${md(line)}</p>`;
+  }
+  return html + (open ? `</${open}>` : '');
+}
 export const plainText = (s) => String(s).replace(/`/g, '');
 export const ic = (id, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
@@ -19,19 +34,20 @@ export const onIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (naviga
 export const asApp = () => navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 // Safari, and every browser on an iPhone, deletes what a page keeps after 7 days of use without a visit. An app of its own keeps it.
 export const forgets = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent) && !asApp() && !framed();
-export const keepText = () => `This browser deletes your progress if you use it for 7 days without opening the game. To keep it, add the game to your ${onIOS() ? 'Home Screen (Share, Add to Home Screen)' : 'Dock (File, Add to Dock)'} and copy your progress over once.`;
+export const keepText = () => (onIOS() ? tr('This browser may delete your progress if you don’t open the game for 7 days. To keep your progress, tap Share, then "Add to Home Screen". After that, copy your progress once to the game on your Home Screen.') : tr('This browser deletes your progress if you use the browser for 7 days without opening the game. To keep your progress, add the game to your Dock: click File, then "Add to Dock". After that, copy your progress once to the game in your Dock.'));
 export const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width: 999px)').matches);
 
 // Screen reader announcements go through one quiet live region, so only meaningful moments are read out. An open panel has one
 // of its own: Safari reads nothing out from behind a panel.
-export function say(text) { const el = document.querySelector('.sheet>.sr-only') || $('say'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = text; }, 60); }
+export function say(text, lang = voice()) { const el = document.querySelector('.sheet>.sr-only') || $('say'); if (!el) return; el.lang = lang; el.textContent = ''; setTimeout(() => { el.textContent = text; }, 60); }
 let toastTimer = 0;
-export function toast(text, quiet) { // quiet: the same news is read out in other words already
+export function toast(text, quiet, lang = voice()) { // quiet: the same news is read out in other words already
   const el = $('toast');
   if (!el) return;
+  el.lang = lang;
   el.textContent = text;
   el.hidden = false;
-  if (!quiet) say(text);
+  if (!quiet) say(text, lang);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, Math.max(2800, text.length * 55));
 }

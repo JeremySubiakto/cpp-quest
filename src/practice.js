@@ -157,7 +157,7 @@ export async function renderDrills(kind) {
     $('d-main').innerHTML = `<div class="card drill end"><p class="eyebrow">${kind === 'today' ? 'Done for today' : 'Done'}</p><h2 class="title big">${got} of ${all}</h2><p class="sub center">right at the first try${got === all ? '. Every one.' : '. The others come back tomorrow.'}</p>${weekStrip()}<p class="sub center"><b>${plural(s.current, 'day')}</b> in a row</p><div class="clear-actions"><a class="btn ghost" href="${back}">Back</a><a class="btn primary" id="d-more" href="#${tp ? 'drills-' + tp.id : 'more'}">${tp ? 'More drills' : 'Five more'}</a></div></div>`;
     $('d-more').addEventListener('click', (e) => { if (location.hash === $('d-more').getAttribute('href')) { e.preventDefault(); renderDrills(kind); } });
     focusOn($('d-main').querySelector('h2'));
-    say(`Done. ${got} of ${all} right at the first try.`);
+    say(`Done. ${got} of ${all} right at the first try.`, 'en');
   }
   // Called once per question, with the player's result.
   function answered(ok, item, html) {
@@ -181,7 +181,7 @@ export async function renderDrills(kind) {
     $('d-next').hidden = false;
     $('d-next').focus({ preventScroll: true });
     $('d-next').scrollIntoView({ block: 'nearest' });
-    say([...box.children].map((x) => x.textContent.trim()).join('. ').replace(/([.:])\. /g, '$1 ')); // all that the box shows
+    say([...box.children].map((x) => x.textContent.trim()).join('. ').replace(/([.:])\. /g, '$1 '), 'en'); // all that the box shows
     paintTop();
   }
   const next = () => { at++; if (at >= queue.length) finish(); else draw(); };
@@ -231,7 +231,7 @@ export async function renderDrills(kind) {
         $('d-build').innerHTML = picked.map((i) => { const t = d.lines[i].trim(); if (t.startsWith('}')) depth = Math.max(0, depth - 1); const pad = '  '.repeat(depth); if (t.endsWith('{')) depth++; return `<li><button type="button" data-i="${i}" aria-label="Take back: ${esc(t)}">${pad}${highlightBlock(t)}</button></li>`; }).join('') || '<li class="hint">Tap the lines below in the right order.</li>';
         main.querySelectorAll('#d-parts button').forEach((b) => { b.hidden = picked.includes(+b.dataset.i); });
         $('d-check').disabled = picked.length !== d.lines.length;
-        $('d-build').querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { if (locked) return; picked.splice(picked.indexOf(+b.dataset.i), 1); paint(); if (!e.detail) { main.querySelector(`#d-parts [data-i="${b.dataset.i}"]`).focus({ preventScroll: true }); say('Taken back.'); } }));
+        $('d-build').querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { if (locked) return; picked.splice(picked.indexOf(+b.dataset.i), 1); paint(); if (!e.detail) { main.querySelector(`#d-parts [data-i="${b.dataset.i}"]`).focus({ preventScroll: true }); say('Taken back.', 'en'); } }));
       };
       main.querySelectorAll('#d-parts button').forEach((b) => b.addEventListener('click', (e) => {
         if (locked) return;
@@ -241,7 +241,7 @@ export async function renderDrills(kind) {
         if (!left.length) $('d-check').focus({ preventScroll: true });
         // Pressed with a key or by a screen reader (detail 0): go on to the next line, because this one is gone now.
         else if (!e.detail) (left.find((x) => b.compareDocumentPosition(x) & 4) || left[0]).focus({ preventScroll: true });
-        if (!e.detail) say(`Line ${picked.length} of ${d.lines.length} added.`);
+        if (!e.detail) say(`Line ${picked.length} of ${d.lines.length} added.`, 'en');
       }));
       $('d-check').addEventListener('click', () => {
         const ok = picked.every((i, k) => d.lines[i].trim() === d.lines[k].trim()); // two closing } are the same line
@@ -285,7 +285,7 @@ export async function renderRound() {
         armed = Date.now();
         appeared();
         $('r-end').textContent = 'Tap again to end it';
-        say('Press again to end the round.');
+        say('Press again to end the round.', 'en');
         setTimeout(() => { if ($('r-end')) $('r-end').textContent = 'End the round'; }, 10100);
       });
     }
@@ -300,7 +300,7 @@ export async function renderRound() {
   main.querySelectorAll('[data-round]').forEach((b) => b.addEventListener('click', () => {
     const text = b.querySelector('.tx span'), now = currentRound();
     if (now && !now.over && Date.now() < now.ends) { renderRound(); focusTitle(); return; } // started in another tab meanwhile
-    if (!b.dataset.armed) { b.dataset.armed = '1'; appeared(); text.textContent = 'Tap again to start the clock.'; say('Press again to start the clock.'); return; }
+    if (!b.dataset.armed) { b.dataset.armed = '1'; appeared(); text.textContent = 'Tap again to start the clock.'; say('Press again to start the clock.', 'en'); return; }
     if (startRound(b.dataset.round, bank.problems)) { renderRound(); focusTitle(); }
   }));
 }

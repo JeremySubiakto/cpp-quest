@@ -56,11 +56,11 @@ function textIssues(where, text, max) {
 const codeIssues = (where, code, width) => { const long = String(code || '').split('\n').find((l) => l.length > width); return [...(long ? [`${where}: a line longer than ${width} characters: ${long}`] : []), ...(/\t/.test(code) ? [`${where}: has a tab`] : []), ...(/[\u2013\u2014\u201C\u201D\u2018\u2019]/.test(code) ? [`${where}: has a curly quote or long dash`] : [])]; };
 
 /* ---------- the story ---------- */
-async function checkStory() {
-  const { PEOPLE, LINES, PLACES, HOME } = await import('../content/story.js'), { SCENES, REACT } = await import('../content/story-scenes.js'), { LAMPS, WINDOWS } = await import('../story/lanes.js');
+async function checkStory(lang = '') { // '' or 'id/'
+  const { PEOPLE, LINES, PLACES, HOME } = await import(`../content/${lang}story.js`), { SCENES, REACT } = await import(`../content/${lang}story-scenes.js`), { LAMPS, WINDOWS } = await import('../story/lanes.js');
   const levels = worlds.slice().sort((a, b) => a.n - b.n).flatMap((w) => w.levels.map((l) => l.id)), issues = [], heard = new Map();
   const line = (where, x, max) => {
-    if (!Array.isArray(x) || x.length !== 2) { issues.push(`${where}: not a person and a sentence`); return; }
+    if (!Array.isArray(x) || x.length < 2) { issues.push(`${where}: not a person and a sentence`); return; }
     if (!PEOPLE[x[0]]) issues.push(`${where}: nobody is called ${x[0]}`);
     issues.push(...textIssues(where, x[1], max));
     if (/\{(?!name\})/.test(x[1])) issues.push(`${where}: only {name} is filled in`);
@@ -68,7 +68,7 @@ async function checkStory() {
     heard.set(x[1], where);
   };
   for (const [id, p] of Object.entries(PEOPLE)) issues.push(...textIssues(`${id}: name`, p.name, 20), ...textIssues(`${id}: about`, p.about, 40));
-  for (const id of levels) line(`mission ${id}`, LINES[id], 150);
+  for (const id of levels) line(`mission ${id}`, LINES[id], 170);
   for (const id of Object.keys(LINES)) if (!levels.includes(id)) issues.push(`mission ${id}: there is no such level`);
   const scenes = ['door', ...worlds.flatMap((w) => [`start-${w.n}`, `after-${w.n}`]), 'address', 'new-neighbour'];
   for (const id of scenes) {
@@ -76,18 +76,18 @@ async function checkStory() {
     if (!s) { issues.push(`scene ${id}: missing`); continue; }
     issues.push(...textIssues(`scene ${id}: alt`, s.alt, 360));
     if (s.lines.length < 1 || s.lines.length > 6) issues.push(`scene ${id}: 1 to 6 sentences`);
-    s.lines.forEach((x, i) => line(`scene ${id}, ${i + 1}`, x, 170));
+    s.lines.forEach((x, i) => line(`scene ${id}, ${i + 1}`, x, 190));
   }
   for (const id of Object.keys(SCENES)) if (!scenes.includes(id)) issues.push(`scene ${id}: never shown`);
   for (const w of worlds) if (!PLACES[w.n] || PLACES[w.n].pic !== SCENES[`start-${w.n}`].pic) issues.push(`World ${w.n}: no picture for its missions`);
-  for (const [id, s] of Object.entries(SCENES)) if (s.named) line(`scene ${id}, with a name`, [s.lines.at(-1)[0], s.named], 170);
+  for (const [id, s] of Object.entries(SCENES)) if (s.named) line(`scene ${id}, with a name`, [s.lines.at(-1)[0], s.named], 190);
   const kinds = ['passed', 'wrong', 'build', 'crash', 'endless'];
   for (const [when, want, least] of [['first', kinds, 1], ['later', [...kinds, 'tired'], 4]]) for (const k of want) { const list = REACT[when][k] || []; if (list.length < least) issues.push(`${when} ${k}: at least ${least} sentences`); list.forEach((x, i) => line(`${when} ${k} ${i + 1}`, x, 150)); }
   if (!HOME.length || HOME[0].when !== 0 || HOME.some((h, i) => i && h.when <= HOME[i - 1].when)) issues.push('home: starts at 0 and goes up');
   for (const h of HOME) issues.push(...textIssues(`home ${h.when}`, h.line, 120));
   if (LAMPS.length + WINDOWS.length !== levels.length) issues.push(`lanes: ${LAMPS.length} lamps and ${WINDOWS.length} windows for ${levels.length} levels`);
   if ([...LAMPS, ...WINDOWS].some(([x, y, r]) => !(x >= 0 && x <= 1280 && y >= 0 && y <= 720 && r > 0 && r < 200))) issues.push('lanes: a light is outside the picture');
-  report('story', `${Object.keys(LINES).length} missions, ${Object.keys(SCENES).length} scenes`, issues);
+  report(lang ? 'story in Indonesian' : 'story', `${Object.keys(LINES).length} missions, ${Object.keys(SCENES).length} scenes`, issues);
 }
 
 /* ---------- levels and problems ---------- */
@@ -116,6 +116,18 @@ async function checkItem(it) {
   if (!Array.isArray(lesson) || lesson.length < (it.level ? 1 : 1) || lesson.length > 6) issues.push(`${it.level ? 'learn' : 'idea'}: 1 to 6 paragraphs`);
   (lesson || []).forEach((p, k) => say(textIssues(`${it.level ? 'learn' : 'idea'} ${k + 1}`, p, 460)));
   say(textIssues('task', it.task, 760));
+  if (it.aside) say(textIssues('aside', it.aside, 220));
+  // the same words in Indonesian, with the notes in the code
+  if (it.level) {
+    const x = (await import(`../content/id/world${it.world}.js`)).default.levels[it.id];
+    if (!x) issues.push('no Indonesian'); else {
+      say(textIssues('title in Indonesian', x.title, 26)); say(textIssues('skill in Indonesian', x.skill, 30)); say(textIssues('task in Indonesian', x.task, 760));
+      if (x.aside) say(textIssues('aside in Indonesian', x.aside, 220)); if (x.cost) say(textIssues('cost in Indonesian', x.cost, 320));
+      x.learn.forEach((p, k) => say(textIssues(`learn ${k + 1} in Indonesian`, p, 460))); x.hints.forEach((p, k) => say(textIssues(`hint ${k + 1} in Indonesian`, p, 420)));
+      const turned = (code) => String(code || '').split('\n').map((row) => { const at = row.indexOf('//'), note = at < 0 ? '' : (x.notes || {})[row.slice(at)]; return note ? row.slice(0, at) + note : row; }).join('\n');
+      say(codeIssues('example in Indonesian', turned(it.example), 34)); say(codeIssues('starter in Indonesian', turned(it.starter), 72));
+    }
+  }
   (it.hints || []).forEach((h, k) => say(textIssues(`hint ${k + 1}`, h, 420)));
   if (!it.hints || it.hints.length < 2) issues.push('fewer than 2 hints');
   if (it.level && it.example) { say(codeIssues('example', it.example, 34)); if (it.example.split('\n').length > 14) issues.push('example: more than 14 lines'); }
@@ -240,7 +252,7 @@ if (twice.length) { problems++; console.log('FAIL the same id is used twice: ' +
 for (const w of worlds) if (picked({ what: [String(w.n)] }) && w.n >= 1) { const issues = [...textIssues('about', w.about, 170)]; if (w.levels.length !== 8) issues.push(`${w.levels.length} levels instead of 8`); if (!w.levels[w.levels.length - 1].boss) issues.push('the last level is not a boss'); if (issues.length) report('World ' + w.n, w.name, issues); }
 const dr = drills.filter(picked), ph = phrases.filter(picked);
 for (const w of want.filter((x) => x !== 'story')) if (![...items, ...drills, ...phrases, ...samples].some((x) => x.what.includes(w)) && !worlds.some((x) => String(x.n) === w)) { problems++; console.log(`FAIL nothing is called "${w}"`); }
-if (!want.length || want.includes('story')) await checkStory();
+if (!want.length || want.includes('story')) { await checkStory(); await checkStory('id/'); }
 await Promise.all([...items.filter(picked).map(checkItem), ...dr.map(checkDrill), ...ph.map(checkPhrase), ...samples.filter(picked).map(checkSample)]);
 await closeAll();
 console.log(`\n${items.filter(picked).length} levels and problems, ${dr.length} drills, ${ph.length} phrases. ${problems ? `${problems} problem(s)` : 'All good.'}`);

@@ -14,20 +14,20 @@ const main = (body) => `#include <iostream>\n#include <string>\nusing namespace 
 
 // [name, item, code, what the reason must say; '' for none]
 const CASES = [
-  ["c == 'a' || 'e'", '2-7', sol('2-7', /c == 'a' \|\| c == 'e'/, "c == 'a' || 'e'"), /check of its own/],
+  ["c == 'a' || 'e'", '2-7', sol('2-7', /c == 'a' \|\| c == 'e'/, "c == 'a' || 'e'"), /checks each side of \|\| separately/],
   ['x =+ 1', '2-7', sol('2-7', /found\+\+/, 'found =+ 1'), /x \+= 1/],
-  ['n = n++', '2-7', sol('2-7', /found\+\+/, 'found = found++'), /by itself adds 1/],
+  ['n = n++', '2-7', sol('2-7', /found\+\+/, 'found = found++'), /To add 1, write only/],
   ['too big for an int', '7-1', sol('7-1', /long long/g, 'int'), /too big for an int/],
   ['a space too many', '1-1', main('cout << "Hello,  C++ Quest!\\n";'), /spaces are not/],
-  ['capital letters', '1-1', main('cout << "hello, c++ quest!\\n";'), /capital letters/],
-  ['/n for \\n', '1-1', main('cout << "Hello, C++ Quest!/n";'), /other slash/],
+  ['capital letters', '1-1', main('cout << "hello, c++ quest!\\n";'), /capital and small letters/],
+  ['/n for \\n', '1-1', main('cout << "Hello, C++ Quest!/n";'), /slash is the wrong way round/],
   ['lines on one line', '1-2', main('cout << "StartLoadQuit\\n";'), null],
   ['cout in a function', '2-1', sol('2-1', /return ([^;]+);/, 'cout << $1;\n  return 0;'), /prints with cout/],
   ['cout in a function that writes a file', '8-7', sol('8-7', /out <<(?= left)/, 'cout <<'), /goes into the file/],
   ['cin in a function', '3-2', sol('3-2', /(int \w+ = 0;)/, '$1\n  int n;\n  cin >> n;\n  gold.clear();'), /read the input already/],
-  ['a label in front of the answer', '1-4', sol('1-4', /cout << hp/, 'cout << "hp: " << hp'), /extra text around it/],
+  ['a label in front of the answer', '1-4', sol('1-4', /cout << hp/, 'cout << "hp: " << hp'), /extra text in front of it/],
   ['a sum between quotes', '1-3', main('cout << "7 * 12\\n";\n  cout << 84 % 5 << "\\n";'), /between quotes is text/],
-  ['else;', '1-6', sol('1-6', /else \{/, 'else; {'), /ends it at once/],
+  ['else;', '1-6', sol('1-6', /else \{/, 'else; {'), /so that part ends there/],
   ['a field made again in the constructor', '4-7', sol('4-7', /\bcoins = start;/, 'int coins = start;'), /is a field/],
   ['words around the answer', '1-3', main('cout << "Answer: ";\n  cout << 7 * 12 << "\\n" << 7 * 12 % 5 << "\\n";'), null],
 ];

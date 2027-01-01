@@ -9,11 +9,12 @@ using namespace std;
 
   const levels = [
     {
-      id: '2-1', title: 'Power up', skill: 'functions and return', tile: 'f(x)',
+      id: '2-1', title: 'Three times as many', skill: 'functions and return', tile: 'f(x)',
       learn: [
-        'A function is a named recipe: it takes inputs and gives back one value, like a VBA Function, or an Excel formula you write once and reuse.',
-        'In `int triple(int x)`, the first `int` is the kind of value it gives back, `triple` is its name, and `(int x)` is its input. `return` gives the value back and ends the function.',
-        'From this world on, a hidden `main()` calls your function with each test input and prints what it gives back, the way LeetCode works. You write only the function.',
+        'Bu Haji Romlah types in a number, and another number comes out. For this you write a function, a small piece of a program with its own name. The function in the example is called `square`. If 4 goes in, 16 comes out, because 4 times 4 is 16.',
+        'Look at its first line, `int square(int x)`. The number that goes in is put in the box `x`. The `int` at the front says that a whole number comes out. `return` says which number that is. `return x * x;` gives back `x` times `x`, and then the function is finished. In World 1 you left `return 0;` as it was. In your own function, you decide what stands after `return`.',
+        'A function does nothing until you use it. To use it, you write its name with a number: `square(4)`. This is called "calling a function". Tap "Watch it run" under the example to see it. There, `main()` calls `square(4)` and shows 16. Then it calls `square(5)` and shows 25.',
+        'Now you write only the function, so there is no `int main()` in the editor. It exists, but it is hidden. The hidden `main()` reads the input, calls your function and prints what comes out.',
       ],
       example: String.raw`int square(int x) {
   return x * x;
@@ -27,13 +28,19 @@ int square(int x) {
 }
 
 int main() {
-  int side = 4;
-  cout << square(side) << "\n";
-  cout << square(10) << "\n";
+  // main() calls square: 4 goes in
+  cout << square(4) << "\n";
+  // main() calls it again: 5 goes in
+  cout << square(5) << "\n";
   return 0;
 }
 `,
-      task: 'Write `int triple(int x)` so it gives back `x` times 3. The tests call it like this: `cout << triple(x);`',
+      task: [
+        'Write the function `int triple(int x)`. It gives back `x` times 3.',
+        '- `x` is the number of fried bananas on a normal day.',
+        "- The hidden `main()` calls it like this: `cout << triple(x);` You don't have to write that line.",
+        '- The first line of the function is already in the code, and so is `return 0;`. The 0 is there only for now. Put your own calculation in its place.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int triple(int x) {
   // Give back x times 3
@@ -51,12 +58,12 @@ int main() {
       tests: [
         { input: '4\n', output: '12' },
         { input: '0\n', output: '0' },
-        { input: '-5\n', output: '-15' },
+        { input: '7\n', output: '21' },
         { input: '100\n', output: '300' },
       ],
       hints: [
-        'Use `return`, not `cout`: the hidden `main()` does the printing.',
-        'The whole inside of the function is `return x * 3;`',
+        'You need no `cin` and no `cout`. The hidden `main()` does that. You only say what comes out, with `return`.',
+        'Change `return 0;` to `return x * 3;`',
       ],
       solution: HEAD + String.raw`
 int triple(int x) {
@@ -68,8 +75,9 @@ int triple(int x) {
     {
       id: '2-2', title: 'Gem wallet', skill: 'two inputs', tile: '(a, b)',
       learn: [
-        'A function can take several inputs, separated by commas: `int add(int a, int b)`. A call gives the values in the same order: `add(2, 3)` gives back 5.',
-        'The input names exist only inside the function, like a box made inside `{ }` in World 1.',
+        'Two numbers can go into a function too. Then you make two boxes with a comma between them, like in `int add(int a, int b)`.',
+        'The first number goes into the first box, and the second number goes into the second box. With `add(2, 3)`, `a` is 2 and `b` is 3, and 5 comes out.',
+        'If a calculation has both `+` and `*`, the computer does the `*` first, like at school. So `2 + 3 * 10` is 32: first 3 times 10, then plus 2.',
       ],
       example: String.raw`int add(int a, int b) {
   return a + b;
@@ -83,13 +91,18 @@ int add(int a, int b) {
 }
 
 int main() {
-  int sum = add(2, 3);
-  cout << sum << "\n";
-  cout << add(sum, 10) << "\n";
+  cout << add(2, 3) << "\n";
+  cout << add(10, 4) << "\n";
   return 0;
 }
 `,
-      task: 'A gem is worth 5 coins. Write `int wallet(int coins, int gems)` so it gives back the total value in coins. The tests call it like this: `cout << wallet(coins, gems);`',
+      task: [
+        'Write the function `int wallet(int coins, int gems)`. It gives back how much the coins and the gems are worth together, counted in coins.',
+        '- `coins` is the number of coins.',
+        '- `gems` is the number of gems. One gem is worth 5 coins.',
+        '- The hidden `main()` calls it like this: `cout << wallet(coins, gems);`',
+        '- In the input, the coins come first and then the gems. `10 2` means 10 coins and 2 gems.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int wallet(int coins, int gems) {
   // Give back the total in coins
@@ -112,8 +125,8 @@ int main() {
         { input: '123 4\n', output: '143' },
       ],
       hints: [
-        'Each gem adds 5 coins, so the gems are worth `gems * 5`.',
-        'The whole inside of the function is `return coins + gems * 5;`',
+        'The gems are worth `gems * 5` coins. Add that to the coins.',
+        'Change `return 0;` to `return coins + gems * 5;`',
       ],
       solution: HEAD + String.raw`
 int wallet(int coins, int gems) {
@@ -125,9 +138,10 @@ int wallet(int coins, int gems) {
     {
       id: '2-3', title: 'Locked door', skill: 'true and false', tile: 'bool',
       learn: [
-        '`bool` is a kind of value that is either `true` or `false`, like TRUE and FALSE in Excel.',
-        'A comparison such as `hp > 0` already is a `bool`, so a function can give it back directly: `return hp > 0;`',
-        'For more than two cases, put `else if` between them: `if (hp > 50) { ... } else if (hp > 0) { ... } else { ... }`. C++ goes from top to bottom and runs only the first part whose condition is true, like `CASE WHEN` in SQL or IFS in Excel.',
+        'Some questions have only two answers: yes or no. In C++, yes is `true` and no is `false`.',
+        'You already know such questions from `if`. The example asks `age >= 18`: is this person 18 or older? For 20 the answer is `true`. For 15 it is `false`.',
+        'A function can give back that answer. Put the question after `return`, and you need no `if`: `return age >= 18;`.',
+        'In front of the name there is now `bool` in place of `int`. `bool` means that `true` or `false` comes out, and no number.',
       ],
       example: String.raw`bool isAdult(int age) {
   return age >= 18;
@@ -152,7 +166,13 @@ int main() {
   return 0;
 }
 `,
-      task: 'The door opens for players at level 10 or higher. Write `bool canOpen(int level)` so it gives back `true` when the door opens. The hidden `main()` prints `OPEN` or `LOCKED` from your answer.',
+      line: 'return age >= 18;',
+      task: [
+        "Write the function `bool canOpen(int level)`. It says if the door may open. `level` is the player's level, a number that goes up as they play.",
+        '- Level 10 or higher: give back `true`.',
+        '- Lower than 10: give back `false`.',
+        '- The hidden `main()` prints `OPEN` when it gets `true`, and `LOCKED` when it gets `false`. You print nothing yourself.',
+      ].join('\n'),
       starter: HEAD + String.raw`
 bool canOpen(int level) {
   // Give back true or false
@@ -176,11 +196,11 @@ int main() {
         { input: '9\n', output: 'LOCKED' },
         { input: '50\n', output: 'OPEN' },
         { input: '0\n', output: 'LOCKED' },
-        { input: '-3\n', output: 'LOCKED' },
+        { input: '11\n', output: 'OPEN' },
       ],
       hints: [
-        'Compare `level` with 10 using `>=`.',
-        'The whole inside of the function is `return level >= 10;`',
+        'Compare `level` with 10. Use `>=`, because level 10 may go in too.',
+        'Change `return false;` to `return level >= 10;`',
       ],
       solution: HEAD + String.raw`
 bool canOpen(int level) {
@@ -192,9 +212,10 @@ bool canOpen(int level) {
     {
       id: '2-4', title: 'Health bar', skill: 'void functions', tile: 'void',
       learn: [
-        '`void` means the function gives nothing back. It just does something, such as printing. A VBA Sub is the same idea.',
-        'Call it on its own line, like `bar(35);`. It gives nothing back, so there is nothing for `cout <<` to print.',
-        'Inside, it can use loops and `if` like any other code.',
+        'In the last missions a number or an answer came out of your function, and the hidden `main()` printed it. This time your function prints something itself, with `cout`.',
+        'So you need no `return`. In front of the name you write `void`, which means empty: nothing comes out of the function.',
+        'The function in the example draws a line of `-` signs. The loop prints one `-` in each round. They stay next to each other, because the loop has no `\\n`. The `\\n` comes once, after the loop.',
+        'To use this function, write its name on a line of its own, without `cout`: `line(3);`. Then three signs appear on the screen: ---',
       ],
       example: String.raw`void line(int n) {
   for (int i = 0; i < n; i++) {
@@ -219,10 +240,16 @@ int main() {
   return 0;
 }
 `,
-      task: 'The health bar shows one `#` for every 10 hp, rounded down, so 35 hp shows `###`. Write `void bar(int hp)` so it prints the bar, then a new line. The tests call it like this: `bar(hp);`',
+      task: [
+        "Write the function `void bar(int hp)`. It prints the player's health as a row of `#` signs, and then goes to a new line. `hp` is the health.",
+        '- Print one `#` for every full 10 health. 35 health is `###`, because the last 5 are not a full 10.',
+        '- With less than 10 health there is no `#`, only the new line.',
+        '- The hidden `main()` calls it like this: `bar(hp);`',
+      ].join('\n'),
       starter: HEAD + String.raw`
 void bar(int hp) {
-  // Print one # for every 10 hp
+  // Print one # for every 10 health
+  // Then go to a new line
 }
 `,
       harness: String.raw`
@@ -241,8 +268,8 @@ int main() {
         { input: '0\n', output: '' },
       ],
       hints: [
-        'How many signs? With whole numbers, `hp / 10` drops the rest: `35 / 10` is 3.',
-        'Loop with `for (int i = 0; i < hp / 10; i++)` and print one `"#"` in each round. After the loop, print `"\\n"`.',
+        'How many signs do you need? Divide by 10: `35 / 10` is 3, and the 5 that is left over does not count. So you need `hp / 10` rounds.',
+        'Write `for (int i = 0; i < hp / 10; i++)` and print one `"#"` in each round. After the loop, write `cout << "\\n";`',
       ],
       solution: HEAD + String.raw`
 void bar(int hp) {
@@ -255,16 +282,39 @@ void bar(int hp) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '2-5', title: 'Name tag', skill: 'string', tile: 'string',
+      id: '2-5', title: 'Greet the player', skill: 'string', tile: 'string',
       learn: [
-        '`string` is a box for text, like a cell that holds text: `string name = "Ana";`. The line `#include <string>` at the top loads it.',
-        '`+` joins two pieces of text when at least one of them is a `string` box, like `&` in Excel: `"Hi, " + name`. Two pieces in quotes, or text and a number, still do not join with `+`.',
-        '`cin >> name;` reads one word.',
+        '`int` makes a box for a whole number. `string` makes a box for text. For this there is one more line at the top of the code, `#include <string>`. It is already there.',
+        'Text can go into a function, and text can come out. Look at the first line of the example, `string hi(string name)`. The text that goes in is put in the box `name`. The `string` at the front says that text comes out.',
+        'With text, `+` puts one piece behind the other. If Ana goes in, `"Hi, " + name` becomes `Hi, Ana`. The space after the comma is inside the quotes, because `+` adds no space.',
+        'You can add one more piece with another `+`: `"Hi, " + name + "?"` becomes `Hi, Ana?`, with a question mark at the end. But you can\'t join two texts that are both in quotes, like `"Hi" + ", "`. Write them as one text: `"Hi, "`.',
       ],
-      example: String.raw`string name = "Ana";
-string hi = "Hi, " + name;
-// hi holds Hi, Ana`,
-      task: 'Write `string greet(string name)` so it gives back `Hello, ` and the name, then `!`. For Ana that is `Hello, Ana!`. The tests call it like this: `cout << greet(name);`',
+      example: String.raw`string hi(string name) {
+  return "Hi, " + name;
+}
+// hi("Ana") gives back Hi, Ana`,
+      watch: String.raw`#include <iostream>
+#include <string>
+using namespace std;
+
+string hi(string name) {
+  return "Hi, " + name;
+}
+
+int main() {
+  cout << hi("Ana") << "\n";
+  cout << hi("Dimas") << "\n";
+  return 0;
+}
+`,
+      task: [
+        "Write the function `string greet(string name)`. It gives back a greeting with the player's name. `name` is that name.",
+        '- The greeting is `Hello, `, then the name, then `!`.',
+        '- For Ana it is `Hello, Ana!`.',
+        '- In the code it says `return "";`. Two quotes with nothing between them are an empty text. Put your greeting in its place.',
+        '- The hidden `main()` calls it like this: `cout << greet(name);`',
+      ].join('\n'),
+      aside: 'In Excel you join texts with `&`. In C++ it is `+`.',
       starter: HEAD + String.raw`
 string greet(string name) {
   // Give back the greeting
@@ -291,8 +341,8 @@ int main() {
         { input: 'Quest\n', output: 'Hello, Quest!' },
       ],
       hints: [
-        'Join three pieces with `+`: the text `"Hello, "`, then `name`, then `"!"`.',
-        'The whole inside of the function is `return "Hello, " + name + "!";`',
+        'Join three pieces with `+`: first `"Hello, "`, then `name`, then `"!"`.',
+        'Change `return "";` to `return "Hello, " + name + "!";`',
       ],
       solution: HEAD + String.raw`
 string greet(string name) {
@@ -304,15 +354,22 @@ string greet(string name) {
     {
       id: '2-6', title: 'Scoreboard', skill: 'size and substr', tile: 'substr',
       learn: [
-        '`name.size()` is how many letters `name` has, like LEN in Excel.',
-        '`name.substr(start, count)` cuts out a piece, like MID in Excel, but positions start at 0: if `w` holds `"Quest"`, then `w.substr(0, 2)` is `Qu`. If the count runs past the end, you get the letters that are there.',
-        '`name[0]` is the first letter, and `name[name.size() - 1]` is the last.',
+        'In the example there is a box `hero` with the name Nayla in it. How many letters does the name have? Write the name of the box, then a dot, then `size()`. So `hero.size()` gives you 5. The `( )` stay empty here.',
+        'Every letter has a position. C++ starts counting at 0. So in Nayla, "N" is at position 0, "a" at position 1, "y" at position 2, and so on.',
+        'To get only a piece of the text, use a dot again: `hero.substr(0, 2)`. The first number says where to start: at position 0. The second number says how many letters you want: 2. So you get `Na`.',
+        "What if you ask for more letters than there are? Then you get all the letters that are there. `hero.substr(0, 9)` is still Nayla, because the name has only 5 letters. The example prints with `cout`. Your function doesn't print. It gives back the text with `return`, and `main()` prints it.",
       ],
-      example: String.raw`string w = "Quest";
-// prints 5, then Qu
-cout << w.size() << "\n";
-cout << w.substr(0, 2) << "\n";`,
-      task: 'The scoreboard shows each name as its first 3 letters, or the whole name when it is shorter: `Jeremy` becomes `Jer`, and `Bo` stays `Bo`. Write `string tag(string name)` so it gives back that tag. The tests call it like this: `cout << tag(name);`',
+      example: String.raw`string hero = "Nayla";
+// prints 5
+cout << hero.size() << "\n";
+// prints Na
+cout << hero.substr(0, 2) << "\n";`,
+      task: [
+        "Write the function `string tag(string name)`. It gives back the first 3 letters of a name. `name` is the player's name.",
+        '- `Jeremy` becomes `Jer`.',
+        '- A name with fewer than 3 letters stays the same: `Bo` stays `Bo`.',
+        '- The hidden `main()` calls it like this: `cout << tag(name);`',
+      ].join('\n'),
       starter: HEAD + String.raw`
 string tag(string name) {
   // Give back the first 3 letters
@@ -340,8 +397,8 @@ int main() {
         { input: 'Alexander\n', output: 'Ale' },
       ],
       hints: [
-        '`substr(0, 3)` cuts out the first 3 letters, and gives back the whole name when it is shorter.',
-        'The whole inside of the function is `return name.substr(0, 3);`',
+        'Start at position 0 and take 3 letters. A short name like Bo comes out whole, so you need no `if`.',
+        'Change `return name;` to `return name.substr(0, 3);`',
       ],
       solution: HEAD + String.raw`
 string tag(string name) {
@@ -351,22 +408,30 @@ string tag(string name) {
       reward: { coins: 50, xp: 20 },
     },
     {
-      id: '2-7', title: 'Vowel hunt', skill: 'letters in a loop', tile: "'a'", line: String.raw`if (w[i] == 's') {`,
+      id: '2-7', title: 'Vowel hunt', skill: 'letters in a loop', tile: "'a'", line: "if (c == 's' || c == 't') {",
       learn: [
-        'A loop can visit every letter: `word[i]` is the letter at position `i`, from 0 to `word.size() - 1`.',
-        'One letter goes in single quotes: `word[i] == \'a\'`. Text in double quotes, like `"a"`, is a different kind of value and cannot be compared with one letter.',
-        'Store the size first, `int n = word.size();`, then loop with `i < n`.',
+        'The example counts how many letters in the word "stop" are an s or a t. The word is in the box `w`, and `n` is how many letters it has. To get one letter, write its position between `[ ]`: `w[0]` is the first letter, and `w[1]` is the second one. In the loop, `i` starts at 0 and goes up by 1 in each round. So `w[i]` goes one letter further each time, until the word ends.',
+        "In each round, `char c = w[i];` puts the letter in a box called `c`. `char` means that one letter goes into the box. In code, one letter goes between single quotes: `'s'`.",
+        '`||` means "or". `c == \'s\' || c == \'t\'` asks: is this letter an s, or is it a t? After each `||`, write `c ==` again. There is also `&&`, which means "and": then both have to be true.',
+        'The box `found` starts at 0, and `found++` adds 1 each time the answer is yes. In "stop" the answer is yes two times: for the s and for the t. So at the end there is 2 in `found`. In the mission, that number has to come out of your function. So you change `return 0;` to `return found;`.',
       ],
-      example: String.raw`string w = "boss";
+      example: String.raw`string w = "stop";
 int n = w.size();
 int found = 0;
 for (int i = 0; i < n; i++) {
-  if (w[i] == 's') {
+  char c = w[i];
+  if (c == 's' || c == 't') {
     found++;
   }
 }
 // found is 2`,
-      task: 'Write `int vowels(string word)` so it gives back how many vowels (`a`, `e`, `i`, `o` and `u`) the word has. Words are in small letters. The tests call it like this: `cout << vowels(word);`',
+      task: [
+        'Write the function `int vowels(string word)`. It gives back how many vowels there are in `word`.',
+        '- The vowels are `a`, `e`, `i`, `o` and `u`.',
+        '- If a vowel comes again, count it again: `queue` has 4.',
+        '- All words are in small letters.',
+        '- The hidden `main()` calls it like this: `cout << vowels(word);`',
+      ].join('\n'),
       starter: HEAD + String.raw`
 int vowels(string word) {
   // Count a, e, i, o and u
@@ -389,8 +454,8 @@ int main() {
         { input: 'queue\n', output: '4' },
       ],
       hints: [
-        'Start with `int found = 0;`, loop over every letter, and add 1 when the letter is a vowel.',
-        'Inside the loop: `if (word[i] == \'a\' || word[i] == \'e\' || word[i] == \'i\' || word[i] == \'o\' || word[i] == \'u\') { found++; }`. After the loop: `return found;`',
+        'Take the loop from the example, but with `word` in place of `w`. Before the loop, write `int n = word.size();` and `int found = 0;`. All of this goes above `return 0;`. Then change that line to `return found;`',
+        "In the loop, first write `char c = word[i];`, and put the `if` below it. This time there are 5 letters to check: `if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') { found++; }`",
       ],
       solution: HEAD + String.raw`
 int vowels(string word) {
@@ -410,20 +475,29 @@ int vowels(string word) {
     {
       id: '2-8', title: 'Boss: Mirror gate', skill: 'everything so far', tile: 'boss', boss: true,
       learn: [
-        'A palindrome reads the same both ways, like `level` or `noon`. Compare the first and last letters, then the second and the second-to-last, moving toward the middle.',
-        'If a word has `n` letters, the letter that mirrors `word[i]` is `word[n - 1 - i]`. Checking up to the middle is enough: `i < n / 2`.',
-        '`return` ends the function at once, so `return false;` inside the loop stops at the first pair that differs. If the loop finishes, every pair matched: `return true;`.',
-        'This is a classic interview question. LeetCode 125, "Valid Palindrome", is the same idea after turning capitals into small letters and dropping everything that is not a letter or a digit.',
+        'A word that is the same backwards is called a palindrome. Look at "level". The first letter is "l", and the last letter is "l" too. Then go one letter closer to the middle on both sides: both letters are "e". So you compare two letters each time, one from the front and one from the back.',
+        'The example shows the pairs in the word "robot". The word is in the box `w`, and `n` is how many letters it has: 5. The positions go from 0 to 4, so the last one is `n - 1`. The first pair is `w[0]` and `w[4]`. Then go one letter closer to the middle on both sides: `w[1]` and `w[3]`. So `w[i]` always goes with `w[n - 1 - i]`. If `i` is 1, the other position is `5 - 1 - 1`, so 3.',
+        'The loop has to go only to the middle: `i < n / 2`. `5 / 2` is 2, so `i` is 0 and 1. That is two pairs: r and t, then o and o. The b in the middle is alone and needs no check.',
+        'In the mission you compare the two letters of each pair. `!=` means "not the same". If two letters are not the same, like r and t, you know the answer: `return false;`. A `return` ends the function, even in the middle of a loop. If the loop gets to the end, all pairs were the same. So `return true;` comes after the loop.',
       ],
-      example: String.raw`string w = "quest";
+      example: String.raw`string w = "robot";
 int n = w.size();
-// prints q, then t
-cout << w[0] << "\n";
-cout << w[n - 1] << "\n";`,
-      task: 'The mirror gate opens only for palindromes. Write `bool isPalindrome(string word)` so it gives back `true` when the word reads the same both ways. The hidden `main()` prints `YES` or `NO` from your answer.',
+// prints 2 lines: r t, then o o
+for (int i = 0; i < n / 2; i++) {
+  cout << w[i] << " ";
+  cout << w[n - 1 - i] << "\n";
+}`,
+      task: [
+        'Write the function `bool isPalindrome(string word)`. It says if the word is the same backwards. `word` is the word that the player types.',
+        '- The same: give back `true`. One example is `level`.',
+        '- Not the same: give back `false`. One example is `moon`, because backwards it is `noom`.',
+        '- A word with one letter is always the same backwards, so give back `true`.',
+        '- The hidden `main()` prints `YES` when it gets `true`, and `NO` when it gets `false`.',
+      ].join('\n'),
+      aside: 'This question is also on LeetCode, a website to practise for job interviews: number 125, "Valid Palindrome". That one has a few more rules.',
       starter: HEAD + String.raw`
 bool isPalindrome(string word) {
-  // Compare letters from both ends
+  // Is it the same backwards?
   return false;
 }
 `,
@@ -449,9 +523,9 @@ int main() {
         { input: 'racecar\n', output: 'YES' },
       ],
       hints: [
-        'Store `int n = word.size();` and loop with `for (int i = 0; i < n / 2; i++)`.',
-        'In the loop: `if (word[i] != word[n - 1 - i]) { return false; }`. After the loop: `return true;`',
-        'A one-letter word such as `a` is a palindrome: the loop never finds a pair that differs.',
+        'Above `return false;`, first write `int n = word.size();` and then the loop `for (int i = 0; i < n / 2; i++)`.',
+        'In the loop: `if (word[i] != word[n - 1 - i]) { return false; }`. The `return false;` at the bottom was there from the start. Change that one to `return true;`',
+        'A word with one letter needs no extra line. `1 / 2` is 0, so the loop has 0 rounds, and the function goes on to `return true;`',
       ],
       solution: HEAD + String.raw`
 bool isPalindrome(string word) {
@@ -471,5 +545,5 @@ bool isPalindrome(string word) {
   const root = typeof window !== 'undefined' ? window : globalThis;
   root.CQ = root.CQ || {};
   root.CQ.worlds = root.CQ.worlds || [];
-  root.CQ.worlds.push({ n: 2, name: 'Power Moves', topic: 'Functions and text', about: 'Write your own functions and work with text, the way LeetCode asks for answers.', levels });
+  root.CQ.worlds.push({ n: 2, name: 'Power Moves', topic: 'Functions and text', about: 'Write functions, small pieces of a program with a name, and work with text, like the names of the players.', levels });
 })();

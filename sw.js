@@ -5,7 +5,7 @@
  * The compiler's big files are left alone: engine/worker.js checks and keeps those itself.
  * To switch it off for everyone, publish a sw.js that only calls self.registration.unregister(). */
 'use strict';
-const VERSION = 'c76c1f686482'; // a fingerprint of the files below, written by tools/check-files.mjs --write
+const VERSION = '23bab30440db'; // a fingerprint of the files below, written by tools/check-files.mjs --write
 const CACHE = `cppquest-app-${VERSION}`;
 const SHELF = 'cppquest-pictures-v1';
 const FONTS = 'cppquest-fonts-v1';
@@ -61,9 +61,9 @@ const PICTURES = {
   'story/scenes/after-7.webp': '9a22a907',
   'story/scenes/after-8.webp': '69860558',
   'story/scenes/after-9.webp': 'eb83fe99',
-  'story/scenes/door.webp': 'a614d6de',
+  'story/scenes/door.webp': 'baa0fb3d',
   'story/scenes/new-neighbour.webp': 'b2e8ae71',
-  'story/scenes/start-1.webp': '55aa914b',
+  'story/scenes/start-1.webp': '20821502',
   'story/scenes/start-2.webp': '581cbc86',
   'story/scenes/start-3.webp': '592cd7e7',
   'story/scenes/start-4.webp': '3a428f43',
@@ -76,8 +76,8 @@ const PICTURES = {
 const FILES = [
   './', 'app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'engine/worker.js', 'engine/limit.js', 'engine/lean.js', 'engine/runner.js', 'engine/vendor/clang-wasm.global.js',
-  ...['bank', 'drift', 'editor', 'engine', 'explain', 'highlight', 'home', 'lab', 'lab-store', 'main', 'mission', 'practice', 'profile', 'program', 'round', 'sound', 'stage', 'store', 'story', 'trace', 'util', 'view', 'watch', 'worlds'].map((f) => `src/${f}.js`),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `content/world${n}.js`),
+  ...['bank', 'drift', 'editor', 'engine', 'explain', 'highlight', 'home', 'lab', 'lab-store', 'lang', 'main', 'mission', 'practice', 'profile', 'program', 'round', 'sound', 'stage', 'store', 'story', 'trace', 'util', 'view', 'watch', 'words', 'worlds'].map((f) => `src/${f}.js`),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`content/world${n}.js`, `content/id/world${n}.js`]), 'content/id/said.js', 'content/id/story.js', 'content/id/story-scenes.js',
   ...['problems-1', 'problems-2', 'problems-3', 'problems-4', 'drills-1', 'drills-2', 'phrases', 'samples', 'story', 'story-scenes'].map((f) => `content/${f}.js`),
   'story/lanes.js',
 ];

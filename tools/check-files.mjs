@@ -1,7 +1,7 @@
 // Quick checks on the site's own files: the offline list and the early-load list name every file, every import exists, no
 // file has a path from this computer, and nothing loads from an unknown host.
-// Usage: node tools/check-files.mjs          add --write before a release: it updates the early-load list in index.html
-//                                            and the version in sw.js
+// Usage: node tools/check-files.mjs          add --write before a release: it updates the early-load list in index.html,
+//                                            and the pictures and the version in sw.js
 import { readFileSync, readdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,9 @@ const block = /(?:<link rel="modulepreload"[^>]*>\n?)+/;
 if (process.argv.includes('--write')) { html = block.test(html) ? html.replace(block, wantLinks + '\n') : html.replace('<link rel="stylesheet" href="app.css">', `<link rel="stylesheet" href="app.css">\n${wantLinks}`); writeFileSync(join(root, 'index.html'), html); }
 if ((html.match(block) || [''])[0].trim() !== wantLinks) problems.push('index.html: the early-load list is out of date (run this with --write)');
 
+// The Indonesian words are asked for early too, by a list of their own (not for those who chose English).
+for (const f of js('content/id').filter((x) => !x.includes('scenes'))) if (!html.includes(`'${f.slice(11, -3)}'`)) problems.push(`index.html: ${f} is missing from the list of Indonesian words`);
+
 // The offline list.
 let sw = read('sw.js');
 const pictures = [...['story', 'story/faces', 'story/scenes', 'story/near'].flatMap((d) => (existsSync(join(root, d)) ? readdirSync(join(root, d)).filter((f) => f.endsWith('.webp')).map((f) => `${d}/${f}`) : []))].sort();
@@ -30,7 +33,7 @@ const printOfPicture = (f) => createHash('sha256').update(readFileSync(join(root
 if (process.argv.includes('--write')) { sw = sw.replace(/PICTURES = \{[^}]*\}/, `PICTURES = {\n${pictures.map((f) => `  '${f}': '${printOfPicture(f)}',\n`).join('')}}`); writeFileSync(join(root, 'sw.js'), sw); }
 const [list, prints] = vm.runInNewContext(sw.slice(sw.indexOf('const PICTURES = {'), sw.indexOf('];', sw.indexOf('const FILES = [')) + 2) + '; [[...FILES, ...Object.keys(PICTURES)], PICTURES]');
 for (const f of pictures) if (prints[f] && prints[f] !== printOfPicture(f)) problems.push(`sw.js: the fingerprint of ${f} is out of date (run this with --write)`);
-for (const f of [...js('src'), ...js('content'), ...js('engine'), ...js('story'), ...pictures, 'app.css']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
+for (const f of [...js('src'), ...js('content'), ...js('content/id'), ...js('engine'), ...js('story'), ...pictures, 'app.css']) if (!list.includes(f)) problems.push(`sw.js: ${f} is missing from the offline list`);
 for (const f of list) if (f !== './' && !existsSync(join(root, f))) problems.push(`sw.js: ${f} does not exist`);
 
 if (!html.includes((sw.match(/FONT_CSS = '([^']+)'/) || [])[1])) problems.push('sw.js: FONT_CSS is not the font address in index.html');
@@ -51,7 +54,7 @@ for (const f of [...Object.keys(PEOPLE).map((p) => `story/faces/${p}.webp`), ...
 }
 
 // Emojis, hosts and sizes.
-const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', ...js('engine'), ...js('src'), ...js('content'), ...js('story'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
+const files = ['index.html', 'app.css', 'sw.js', 'manifest.webmanifest', 'README.md', ...js('engine'), ...js('src'), ...js('content'), ...js('content/id'), ...js('story'), ...readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f), ...(existsSync(join(root, 'tools/wrong')) ? readdirSync(join(root, 'tools/wrong')).map((f) => 'tools/wrong/' + f) : [])];
 const HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'jeremysubiakto.github.io', 'www.w3.org', 'www.npmjs.com', '127.0.0.1', 'engine.local', 'x'];
 for (const f of files) {
   const s = read(f);

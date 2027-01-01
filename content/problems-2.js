@@ -602,7 +602,7 @@ int biggestFamily(vector<string> words) {
       { input: '6\nkey arc car pot top opt\n', output: '3' },
     ],
     hints: [
-      'In "Anagram scroll" you sorted two words to compare them. What do all words of one family have in common once their letters are sorted?',
+      'In mission 5-8 you sorted two words to compare them. What do all words of one family have in common once their letters are sorted?',
       'For each word `w`: `sort(w.begin(), w.end());`, then `sizes[w]++;`, with `map<string, int> sizes;`.',
       'Then `int best = 0;`, and in `for (auto p : sizes)`: `best = max(best, p.second);`. After it: `return best;`',
     ],
@@ -627,7 +627,7 @@ int biggestFamily(vector<string> words) {
     idea: [
       'Checking every pair is right but slow: 200,000 gems make about 20 billion pairs. Turn the question around. The gem in your hand needs a partner with one exact power, the target minus its own. How many gems with that power did you pass already?',
       'Keep a map from power to how many times you have seen it. For each gem, first add the count of its partner to the total, and then count the gem itself. In this order a gem never pairs with itself, and each pair is counted once, when you reach its second gem.',
-      'This is "Two potions, faster" from World 5, with counts in the map instead of positions. LeetCode 454, "4Sum II", uses the same counting map with four lists.',
+      'This is mission 5-7 again, with counts in the map instead of positions. LeetCode 454, "4Sum II", uses the same counting map with four lists.',
     ],
     task: 'Two gems open the chest when their powers add up to `target`. Write `int pairCount(vector<int> gems, int target)` so it gives back how many pairs of gems can do that. A gem cannot pair with itself. Two gems with the same power are still two gems, so powers 3, 3, 3 with target 6 make 3 pairs. Powers can be below 0, and the answer fits in an `int`. The input is how many gems, their powers, then the target. The hidden `main()` prints the count. One hidden test has 200,000 gems, so checking every pair is too slow.',
     starter: TOOLS + String.raw`
