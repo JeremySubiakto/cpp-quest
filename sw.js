@@ -5,7 +5,7 @@
  * The compiler's big files are left alone: engine/worker.js checks and keeps those itself.
  * To switch it off for everyone, publish a sw.js that only calls self.registration.unregister(). */
 'use strict';
-const VERSION = '23bab30440db'; // a fingerprint of the files below, written by tools/check-files.mjs --write
+const VERSION = '9e739c69cd64'; // a fingerprint of the files below, written by tools/check-files.mjs --write
 const CACHE = `cppquest-app-${VERSION}`;
 const SHELF = 'cppquest-pictures-v1';
 const FONTS = 'cppquest-fonts-v1';

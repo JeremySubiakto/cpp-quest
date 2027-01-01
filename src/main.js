@@ -1,5 +1,5 @@
 // C++ Quest: the router. Every screen is a #hash, so Back works and a link opens the right place.
-import { $, toast } from './util.js';
+import { $, toast, say } from './util.js';
 import { WORLDS, byId, worldByNumber } from './worlds.js';
 import { store, practice, isCleared, isUnlocked, isDone, learned, nextLevel, onOtherTab } from './store.js';
 import * as engine from './engine.js';
@@ -14,14 +14,15 @@ import { renderProfile, applyPrefs } from './profile.js';
 import { loadBank } from './bank.js';
 import { roundFor } from './round.js';
 import { keepPictures, showDue, finishHome } from './story.js';
-import { tr, missed } from './words.js';
-import { useWords, newWords } from './lang.js';
+import { tr, key, missed } from './words.js';
+import { lang, useWords, newWords } from './lang.js';
 
 let ready = false; // the words of the page are there
 let routed = false;
 let turn = 0;
 let here = null;
 let stale = false; // another tab changed something while a panel or a scene was open
+let news = false; // a player from before there were two languages has not been told yet
 const tops = {}; // how far down each screen was, for Back
 async function problem(id) { try { return (await loadBank()).problemById.get(id) || null; } catch (e) { toast('The practice problems could not be loaded. Check the connection.', false, 'en'); return null; } }
 const lockedText = () => { const next = nextLevel(); return next ? tr`That level is locked for now. Next up: ${next.title} (World ${next.world.n}, level ${next.index + 1}).` : tr('That level is locked for now.'); };
@@ -75,7 +76,16 @@ async function route() {
   routed = true;
   if (!stepping) scenes();
 }
-const scenes = () => { if (!showDue(location.hash.slice(1), () => { popStars(); finishHome(); })) finishHome(); };
+const scenes = () => { const free = () => { finishHome(); tell(); }; if (!showDue(location.hash.slice(1), () => { popStars(); free(); })) free(); };
+// Waits until no scene is open. So far they have played in English, so it is there in both languages.
+function tell() {
+  if (!news) return;
+  news = false;
+  if (lang() === 'en') return; // chosen in the first scene
+  const en = key('Lessons and story are in Indonesian now. You can switch to English in Profile.');
+  toast(`${tr(en)}\n\n${en}`, true);
+  say(en, 'en');
+}
 // A scene after a boss lies over the stars, so they come up once more when it is gone.
 function popStars() { const el = document.querySelector('.stars.pop'); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
 
@@ -92,8 +102,8 @@ onOtherTab(redraw);
 useWords().then((ok) => {
   ready = true;
   for (const id of ['soon', 'start']) if ($(id)) $(id).remove(); // the sentences in index.html for a game that has not started
+  news = ok && newWords();
   route();
-  if (ok && newWords()) toast(tr('Lessons and story are in Indonesian now. You can switch to English in Profile.'));
 });
 
 // Offline play on the public site: sw.js keeps a copy of the pages. The compiler keeps itself (engine/worker.js).
